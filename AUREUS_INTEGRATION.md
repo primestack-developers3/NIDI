@@ -1,40 +1,28 @@
-# NIDI and Aureus connection
+# Aureus and NIDI: current connection status
 
-NIDI can create a persistent Aureus authorization link, fetch the user's simulator snapshot, and explicitly apply compatible values to Trader calculators. The link is authorization only; it does not mean NIDI is open or online in the background. Simulator values are not brokerage holdings or company financial data.
+NIDI does not currently have a verified Aureus OAuth flow or authenticated Aureus API. The earlier browser-side proposal relied on unverified Cloud Function routes; the repository contains no Aureus backend, and the previous integration notes recorded a platform 404. NIDI no longer displays a connected state or tries those routes. Aureus sign-in inside the Aureus app is separate from signing in to NIDI.
 
-## Before end-to-end testing
+## Manual fallback
 
-1. Deploy the Aureus HTTPS Function routes:
-   - `POST` and `DELETE https://us-central1-aerues-d317c.cloudfunctions.net/api/v1/me/nidi-connection`
-   - `GET https://us-central1-aerues-d317c.cloudfunctions.net/api/v1/me/simulator-portfolio`
-2. In Aureus Firebase Console, enable Google sign-in and add `nidi-drab.vercel.app` and `127.0.0.1` under Authentication → Settings → Authorized domains.
-3. Configure the Aureus CORS allowlist for exactly these origins:
-   - `https://nidi-drab.vercel.app`
-   - `http://127.0.0.1:5500`
-   - `https://aureus-teal.vercel.app` (Aureus's own status button; NIDI requests originate only from the first two)
-   The Function must answer unauthenticated `OPTIONS` preflight requests with the matching `Access-Control-Allow-Origin`, allow `GET`, `POST`, `DELETE`, and `OPTIONS`, and allow `Authorization`, `Accept`, and `X-NIDI-ID-Token`. CORS headers must also be present on responses, including errors.
-4. Serve the local NIDI page from `http://127.0.0.1:5500`; opening the HTML directly with `file://` does not provide an allowed CORS origin.
+In NIDI, open **Aureus options → Import JSON manually**, choose the active workspace, and paste the exported JSON. NIDI saves the original text as an unverified workspace note. It does not parse the JSON, verify its origin, identify holdings, or apply values to calculators. This is a note-taking fallback, not an authenticated data import.
 
-The Aureus Function has not been deployed and its Firebase Authorized Domains have not been updated. The last reported smoke test returned a platform 404. No live endpoint request was made as part of this NIDI change; link and fetch functionality are not verified against the deployed service.
+## NIDI account and saved data
 
-## User flow and data boundaries
+- NIDI's Google sign-in uses Firebase Authentication in the NIDI project configured in `index.html` (`nidi-financial-calculator`). The browser stores workspace state under a UID-specific local key (or a separate guest key).
+- When signed in, NIDI reads/writes `nidi_users/{uid}` using the current Firebase Auth UID and checks that it matches the UI account. Firestore errors are reported in the UI; a local-only save is not presented as a successful cloud save.
+- The repository does not include Firestore security rules or a deployed Firebase project to validate. In Firebase Console → Firestore Database → Rules, keep access private and ensure a user can read/write only their own `nidi_users/{uid}` document (for example, require `request.auth != null && request.auth.uid == uid`). Never use public access rules.
+- The built-in workspaces, example saved calculations/trades, calculator defaults, and derived results are demo/simulated content. There is no live market-price feed, brokerage holdings import, or leaderboard persistence in this repository. Signed-in workspace notes, meetings, and saved calculator summaries are stored under that NIDI UID when Firestore writes succeed.
 
-- The Aureus connection uses a separate named Firebase app and in-memory Auth persistence. It does not replace NIDI's Firebase app or sign-in.
-- Link creation, unlinking, and simulator fetch each obtain an ID token from both Firebase Auth users and send `Authorization: Bearer <Aureus ID token>` plus `X-NIDI-ID-Token: <NIDI ID token>`. NIDI does not send email or UID claims. Aureus verifies both tokens and their email claims. The browser automatically performs unauthenticated OPTIONS preflight; tokens are sent only on the corresponding POST, DELETE, or GET request.
-- Link status begins as unknown because NIDI has no link-status read route. NIDI shows linked only after a successful POST and not linked only after a successful DELETE. Failed requests leave the displayed link state unchanged. A link remains until explicitly removed; changing NIDI or Aureus users clears local Aureus state and resets the displayed link status to unknown but does not silently DELETE the persistent link.
-- After successful Connect, NIDI creates or reuses the Trader workspace named `Aureus` and automatically fetches the latest simulator snapshot. A successful validated fetch replaces one simulation-only workspace note containing cash balance and open-position fields supported by Trader calculators; closed positions are excluded. The Fetch/Refresh button remains available, and applying values to calculator inputs still requires separate confirmation.
-- Simulated cash can prefill capital/collateral for Trader risk calculators. Open positions can prefill matching entry/buy-price and quantity fields. Closed positions are ignored.
-- A USD Trader workspace is required so calculator results keep the correct currency.
-- Tokens and in-memory fetched snapshots are not saved. The latest validated Trader inputs are saved in the Aureus workspace using NIDI's existing workspace persistence, replacing the prior snapshot note. Closing the import flow clears its in-memory snapshot; disconnecting clears the active session and unchanged applied inputs but keeps the explicitly saved workspace note. Changing NIDI users removes the local snapshot note and resets link status; the original user's Firestore workspace data remains scoped to that user. Disconnect signs out only the separate Aureus Auth instance. Aureus data can only enter through the authenticated connection; the separate general AI text importer remains available for non-Aureus sources.
-- A user may still explicitly save a calculation using NIDI's existing save action; its summary is labeled as using Aureus simulator input.
-- HTTP 401 asks the user to sign in again; 403 reports access denial without exposing email addresses; 404 is treated as a failed operation, not a successful link or empty import.
+## Firebase Console setup
 
-## Focused tests
+No Firebase sign-in failure was supplied or reproduced, so do not change Firebase settings speculatively. For NIDI Google sign-in, select the NIDI Firebase project and verify:
 
-Run with Node.js:
+1. Authentication → Sign-in method: Google is enabled and its support email is configured.
+2. Authentication → Settings → Authorized domains: the exact hostname serving NIDI is listed (host only, no scheme or path). Add a local hostname only if you use it.
+3. Firestore Database → Rules: signed-in users are restricted to their own UID document as above.
 
-```powershell
-node --test tests/aureus-integration.test.cjs
-```
+These are checks, not a diagnosis. If NIDI sign-in fails, provide its exact on-screen Firebase error code and the deployed NIDI URL. Do not send passwords, tokens, or secrets. Do not change Aureus Firebase settings to troubleshoot NIDI sign-in.
 
-These are client-side tests only. NIDI has no server-side OPTIONS handler to test; Aureus must verify preflight behavior for the allowed origins after deployment.
+## Smallest safe path to real integration
+
+The Aureus owner would need to provide and deploy a documented authentication/consent flow and a secure server-side API that verifies the authenticated NIDI identity, authorizes access to only the matching Aureus user's simulator data, and returns explicitly simulation-labeled data. NIDI cannot safely infer endpoints, scopes, fields, or real holdings from the current repository. Until that exists and is end-to-end verified, use manual JSON note import.

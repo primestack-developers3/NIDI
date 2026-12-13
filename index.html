@@ -10,7 +10,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="./aureus-integration.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
 
@@ -192,13 +191,13 @@
           <div class="space-y-2 max-w-2xl">
             <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Welcome to NIDI Financial Command</h1>
             <p class="text-sm text-slate-300 leading-relaxed">
-              Launch a personalized <strong>Casual</strong> business finance workspace or switch to <strong>Trader</strong> mode for neon-green stock & risk terminals—backed by an AI Company Auditor, meeting alerts, and Aureus simulator linking.
+              Launch a personalized <strong>Casual</strong> business finance workspace or switch to <strong>Trader</strong> mode for neon-green stock & risk terminals—backed by an AI Company Auditor, meeting alerts, and manual Aureus simulator JSON import.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2.5 shrink-0">
             <button id="btn-home-aureus" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-teal-500/20 text-teal-200 border border-teal-400/30 hover:bg-teal-500/30 transition flex items-center gap-2">
               <i data-lucide="external-link" class="w-4 h-4"></i>
-              Open Aureus
+              Aureus options
             </button>
             <button id="btn-home-import" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/10 text-white border border-white/20 hover:bg-white/20 transition flex items-center gap-2">
               <i data-lucide="sparkles" class="w-4 h-4 text-emerald-300"></i>
@@ -337,10 +336,6 @@
             <div id="calc-inputs-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
               <!-- Populated by JS -->
             </div>
-            <p id="aureus-sim-calculation-label" class="hidden mt-3 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700">
-              This Trader calculation uses Aureus simulator data, not real brokerage or company financial data.
-            </p>
-
             <!-- Dynamic Results -->
             <div id="calc-results-container" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
               <!-- Populated by JS -->
@@ -567,43 +562,17 @@
         <button data-close-modal="modal-aureus" class="p-1 rounded-lg hover:opacity-70"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <p class="text-xs leading-relaxed" style="color: var(--text-muted);">
-        Connect to Aureus to fetch simulated inputs for Trader calculators, or open the Aureus site in a new tab.
+        Aureus simulator data can currently be brought into NIDI only by manual JSON import.
       </p>
       <div class="p-3.5 rounded-xl border space-y-3" style="border-color: var(--border-color); background-color: var(--bg-app);">
         <p class="text-xs leading-relaxed" style="color: var(--text-muted);">
-          Aureus provides simulated values for Trader calculators only. Connect creates a persistent authorization link and fetches the latest inputs. A link does not mean NIDI is online in the background.
+          NIDI has no verified authenticated Aureus connection or API. Do not treat any pasted data as brokerage holdings or verified account data.
         </p>
         <p class="text-[11px] leading-relaxed text-amber-700">
-          Aureus’s link/simulator Functions, CORS allowlist, and Firebase Authorized Domains must be configured before end-to-end use can succeed.
+          Manual import stores the exact pasted text as a workspace note. It does not parse, verify, or apply portfolio fields.
         </p>
         <div class="flex flex-wrap gap-2">
-          <button id="btn-aureus-connect" class="btn-primary px-3 py-2 rounded-lg text-xs">Connect to Aureus</button>
-          <button id="btn-aureus-fetch" class="hidden px-3 py-2 rounded-lg text-xs font-semibold border" style="border-color: var(--border-color);" disabled>Fetch simulator inputs</button>
-          <button id="btn-aureus-disconnect" class="hidden px-3 py-2 rounded-lg text-xs font-semibold border" style="border-color: var(--border-color);">Disconnect</button>
-        </div>
-        <p id="aureus-link-status" role="status" aria-live="polite" class="text-xs font-semibold" style="color: var(--text-muted);">
-          Link status unknown. Choose Connect to request the persistent link.
-        </p>
-        <p id="aureus-connection-status" role="status" aria-live="polite" class="text-xs" style="color: var(--text-muted);">No active Aureus sign-in session.</p>
-        <div id="aureus-prefill-controls" class="hidden space-y-3 border-t pt-3" style="border-color: var(--border-color);">
-          <p id="aureus-snapshot-summary" class="text-xs font-semibold text-amber-700"></p>
-          <div>
-            <label for="aureus-value-kind" class="text-xs font-semibold block mb-1">Simulator value</label>
-            <select id="aureus-value-kind" class="input-field text-xs">
-              <option value="capital">Simulated cash balance</option>
-              <option value="position">Open position</option>
-            </select>
-          </div>
-          <div id="aureus-position-select-wrap" class="hidden">
-            <label for="aureus-position-select" class="text-xs font-semibold block mb-1">Open position</label>
-            <select id="aureus-position-select" class="input-field text-xs"></select>
-          </div>
-          <div>
-            <label for="aureus-calc-select" class="text-xs font-semibold block mb-1">Trader calculator</label>
-            <select id="aureus-calc-select" class="input-field text-xs"></select>
-          </div>
-          <p id="aureus-prefill-preview" class="text-xs" style="color: var(--text-muted);"></p>
-          <button id="btn-aureus-apply" class="btn-primary px-3 py-2 rounded-lg text-xs" disabled>Review and apply simulator value</button>
+          <button id="btn-aureus-manual-import" class="btn-primary px-3 py-2 rounded-lg text-xs">Import JSON manually</button>
         </div>
       </div>
       <div class="p-3.5 rounded-xl border flex items-center justify-between gap-3" style="border-color: var(--border-color); background-color: var(--bg-app);">
@@ -636,8 +605,9 @@
       <select id="import-source-select" class="input-field text-xs">
         <option value="ChatGPT">Source: ChatGPT</option>
         <option value="Other AI">Source: Other AI (Claude / Gemini / Perplexity)</option>
+        <option value="Aureus simulator JSON">Source: Aureus simulator JSON (manual)</option>
       </select>
-      <textarea id="import-ai-text" rows="6" placeholder="Paste AI output here (e.g., Revenue: 500000, Expenses: 320000, Stop-Loss: 142.50, Target: 168.00, Audit notes...)" class="input-field text-xs"></textarea>
+      <textarea id="import-ai-text" rows="6" placeholder="Paste financial notes or JSON. Aureus JSON is saved as a note only; it is not verified, treated as holdings, or applied to calculators." class="input-field text-xs"></textarea>
       <div class="flex justify-end gap-2">
         <button data-close-modal="modal-import" class="px-4 py-2 rounded-xl text-xs font-semibold border" style="border-color: var(--border-color);">Cancel</button>
         <button id="btn-confirm-ai-import" class="btn-primary px-4 py-2 rounded-xl text-xs">Import to Workspace</button>
@@ -1098,19 +1068,6 @@
       appId: '1:847400214624:web:9d500ecc3e35c780746305',
       measurementId: 'G-577ZHRVCMX'
     };
-    const AUREUS_FIREBASE_CONFIG = {
-      apiKey: 'AIzaSyAzYPS8NmHXoJRCbHZcVVGuDuRVeSIXy5I',
-      authDomain: 'aerues-d317c.firebaseapp.com',
-      projectId: 'aerues-d317c',
-      appId: '1:211579394758:web:c5b170f9d1e726981b15c7',
-      messagingSenderId: '211579394758',
-      storageBucket: 'aerues-d317c.firebasestorage.app',
-      measurementId: 'G-PP0H9Q698K'
-    };
-    const AUREUS_API_BASE = 'https://us-central1-aerues-d317c.cloudfunctions.net';
-    const AUREUS_LINK_ENDPOINT = `${AUREUS_API_BASE}/api/v1/me/nidi-connection`;
-    const AUREUS_SIMULATOR_ENDPOINT = `${AUREUS_API_BASE}/api/v1/me/simulator-portfolio`;
-
     let state = {
       user: null,
       workspaces: [
@@ -1164,10 +1121,9 @@
     let chartInstance = null;
     let fbDb = null;
     let fbAuth = null;
-    let nidiWorkspaceLoading = false;
     let hasObservedNidiAuthState = false;
     let lastNidiAuthUid = null;
-    let lastAureusAuthUid = null;
+    const DEFAULT_WORKSPACES = JSON.parse(JSON.stringify(state.workspaces));
     const aureusConnection = {
       app: null,
       auth: null,
@@ -1186,24 +1142,34 @@
     };
 
     // ==================== PERSISTENCE & FIREBASE ====================
-    function loadState() {
+    function getLocalStorageKey(uid) {
+      return `${STORAGE_KEY}_${uid || 'guest'}`;
+    }
+
+    function loadState(uid) {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(getLocalStorageKey(uid));
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.workspaces)) {
             state.workspaces = parsed.workspaces;
+            return;
           }
         }
-      } catch (e) {}
+      } catch (e) {
+        console.warn('Local workspace state could not be loaded.');
+      }
+      state.workspaces = JSON.parse(JSON.stringify(DEFAULT_WORKSPACES));
     }
 
     function saveLocalState() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        localStorage.setItem(getLocalStorageKey(state.user && state.user.uid), JSON.stringify({
           workspaces: state.workspaces
         }));
-      } catch (e) {}
+      } catch (e) {
+        console.warn('Local workspace state could not be saved.');
+      }
     }
 
     function saveState() {
@@ -1225,19 +1191,13 @@
           hasObservedNidiAuthState = true;
           lastNidiAuthUid = nextNidiAuthUid;
           state.user = nextNidiUser;
-          nidiWorkspaceLoading = !!user;
           updateAuthUI();
-          updateAureusConnectionUI();
-          if (nidiUserChanged) {
-            await resetAureusForNidiUserChange();
-          }
-          updateAureusConnectionUI();
           if (user) {
+            loadState(user.uid);
             await loadFromFirestore(user.uid);
-            if (fbAuth.currentUser && fbAuth.currentUser.uid === user.uid) {
-              nidiWorkspaceLoading = false;
-              updateAureusConnectionUI();
-            }
+          } else if (nidiUserChanged) {
+            loadState();
+            renderHome();
           }
         });
       } catch (e) {
@@ -1246,42 +1206,7 @@
     }
 
     async function initAureusAuth() {
-      try {
-        let app = firebase.apps.find((item) => item.name === 'aureus');
-        if (app && app.options.projectId !== AUREUS_FIREBASE_CONFIG.projectId) {
-          throw new Error('A named Aureus Firebase app already exists with a different project.');
-        }
-        if (!app) {
-          app = firebase.initializeApp(AUREUS_FIREBASE_CONFIG, 'aureus');
-        }
-        aureusConnection.app = app;
-        aureusConnection.auth = app.auth();
-        await aureusConnection.auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
-        aureusConnection.ready = true;
-        aureusConnection.auth.onAuthStateChanged((user) => {
-          const aureusUserChanged = !!user && !!lastAureusAuthUid && lastAureusAuthUid !== user.uid;
-          if (user) lastAureusAuthUid = user.uid;
-          if (aureusUserChanged) {
-            clearAureusSimulatorData();
-            aureusConnection.linkStatus = 'unknown';
-          }
-          if (user) {
-            aureusConnection.user = user;
-            aureusConnection.status = 'Aureus sign-in session active.';
-            aureusConnection.statusIsError = false;
-          } else {
-            clearAureusSimulatorData();
-            aureusConnection.status = 'No active Aureus sign-in session.';
-            aureusConnection.statusIsError = false;
-          }
-          updateAureusConnectionUI();
-        });
-      } catch (e) {
-        aureusConnection.status = 'Aureus sign-in could not initialize. Check its Firebase Web App configuration and Google sign-in setup.';
-        aureusConnection.statusIsError = true;
-        console.error('Aureus Auth initialization failed:', e);
-      }
-      updateAureusConnectionUI();
+      throw new Error('NIDI does not have a verified Aureus authentication flow.');
     }
 
     function setAureusStatus(message, isError) {
@@ -1300,25 +1225,8 @@
         !!state.user && state.user.uid === nidiUser.uid;
     }
 
-    async function requestAureusEndpoint(endpoint, method, aureusUser, nidiUser, signal) {
-      const [aureusToken, nidiToken] = await Promise.all([
-        aureusUser.getIdToken(),
-        nidiUser.getIdToken()
-      ]);
-      if (!isCurrentAureusIdentity(aureusUser, nidiUser)) {
-        const error = new Error('The active sign-in session changed before the request was sent.');
-        error.code = 'auth/session-changed';
-        throw error;
-      }
-
-      const options = {
-        method,
-        headers: NidiAureusIntegration.buildSimulatorRequestHeaders(aureusToken, nidiToken),
-        cache: 'no-store',
-        credentials: 'omit'
-      };
-      if (signal) options.signal = signal;
-      return fetch(endpoint, options);
+    async function requestAureusEndpoint() {
+      throw new Error('NIDI does not have a verified Aureus API.');
     }
 
     async function resetAureusForNidiUserChange() {
@@ -1480,68 +1388,12 @@
     }
 
     async function connectAureus() {
-      const nidiUser = fbAuth && fbAuth.currentUser;
-      if (!nidiUser || !state.user || nidiUser.uid !== state.user.uid) {
-        setAureusStatus('Sign in to NIDI before connecting to Aureus.', true);
-        return;
-      }
-      if (nidiWorkspaceLoading) {
-        setAureusStatus('NIDI workspaces are still loading. Try connecting again in a moment.', true);
-        return;
-      }
-      if (!aureusConnection.ready || !aureusConnection.auth) {
-        setAureusStatus('Aureus sign-in is unavailable. Check its Firebase Auth setup.', true);
-        return;
-      }
-
-      aureusConnection.connecting = true;
-      updateAureusConnectionUI();
-      try {
-        let user = aureusConnection.auth.currentUser;
-        if (!user) {
-          const provider = new firebase.auth.GoogleAuthProvider();
-          const credential = await aureusConnection.auth.signInWithPopup(provider);
-          user = credential.user || aureusConnection.auth.currentUser;
-        }
-        if (!user) throw new Error('Aureus sign-in returned no authenticated user.');
-        aureusConnection.user = user;
-        updateAureusConnectionUI();
-
-        const response = await requestAureusEndpoint(AUREUS_LINK_ENDPOINT, 'POST', user, nidiUser);
-        if (!response.ok) {
-          const error = new Error(NidiAureusIntegration.getLinkHttpErrorMessage(response.status));
-          error.status = response.status;
-          throw error;
-        }
-        if (!isCurrentAureusIdentity(user, nidiUser)) return;
-        NidiAureusIntegration.applyLinkResponse(aureusConnection, 'link', true);
-        NidiAureusIntegration.ensureAureusWorkspace(state.workspaces);
-        await saveState();
-        if (!document.getElementById('view-home').classList.contains('hidden')) renderHome();
-        setAureusStatus('Aureus authorization link created. Fetching the latest simulator inputs now.', false);
-        await fetchAureusSimulatorInputs();
-      } catch (e) {
-        const messages = {
-          'auth/unauthorized-domain': 'This site is not authorized for Aureus sign-in. Add nidi-drab.vercel.app and 127.0.0.1 to Aureus Authorized domains.',
-          'auth/popup-closed-by-user': 'Aureus sign-in was cancelled.',
-          'auth/popup-blocked': 'The browser blocked the Aureus sign-in popup. Allow popups and try again.',
-          'auth/operation-not-allowed': 'Google sign-in is not enabled for Aureus Auth.',
-          'auth/network-request-failed': 'Aureus sign-in could not reach Firebase Auth. Check your network and try again; link status was not changed.',
-          'auth/session-changed': 'A sign-in changed during the request. Sign in to NIDI and Aureus again; link status was not changed.'
-        };
-        const message = e && typeof e.status === 'number'
-          ? NidiAureusIntegration.getLinkHttpErrorMessage(e.status)
-          : e && e.code && e.code.indexOf('auth/') === 0
-            ? messages[e.code] || 'Could not refresh a Firebase sign-in token. Sign in again; link status was not changed.'
-            : `${NidiAureusIntegration.getNetworkErrorMessage()} Link status was not changed.`;
-        setAureusStatus(message, true);
-      } finally {
-        aureusConnection.connecting = false;
-        updateAureusConnectionUI();
-      }
+      setAureusStatus('Authenticated Aureus connection is not implemented. Use manual JSON import instead.', true);
     }
 
     async function fetchAureusSimulatorInputs() {
+      setAureusStatus('Authenticated Aureus data fetch is not implemented. Use manual JSON import instead.', true);
+      return;
       const user = aureusConnection.user;
       const nidiUser = fbAuth && fbAuth.currentUser;
       if (aureusConnection.linkStatus !== 'linked') {
@@ -1614,6 +1466,8 @@
     }
 
     function applyAureusSimulatorValue() {
+      setAureusStatus('Automatic Aureus calculator prefill is not available. Review pasted data manually.', true);
+      return;
       const snapshot = aureusConnection.snapshot;
       const sourceType = document.getElementById('aureus-value-kind').value;
       const calculatorId = document.getElementById('aureus-calc-select').value;
@@ -1674,6 +1528,8 @@
     }
 
     async function disconnectAureus() {
+      setAureusStatus('There is no authenticated Aureus link in NIDI to disconnect.', true);
+      return;
       const user = aureusConnection.user;
       const nidiUser = fbAuth && fbAuth.currentUser;
       if (!user || !nidiUser || !state.user || nidiUser.uid !== state.user.uid || nidiWorkspaceLoading) {
@@ -1738,30 +1594,34 @@
     }
 
     async function syncToFirestore() {
-      if (!fbDb || !state.user || !state.user.uid || state.user.isDemo) return;
+      const user = fbAuth && fbAuth.currentUser;
+      if (!fbDb || !user || !state.user || !state.user.uid ||
+          user.uid !== state.user.uid || state.user.isDemo) return;
       try {
-        await fbDb.collection('nidi_users').doc(state.user.uid).set({
+        await fbDb.collection('nidi_users').doc(user.uid).set({
           workspaces: state.workspaces,
           updatedAt: new Date().toISOString()
         }, { merge: true });
       } catch (e) {
         console.error('Firestore workspace sync failed:', e);
+        showToast('Cloud save failed. Your changes remain on this device only.', 'warn');
       }
     }
 
     async function loadFromFirestore(uid) {
-      if (!fbDb) return;
+      if (!fbDb || !fbAuth.currentUser || fbAuth.currentUser.uid !== uid) return;
       try {
         const doc = await fbDb.collection('nidi_users').doc(uid).get();
         if (!fbAuth.currentUser || fbAuth.currentUser.uid !== uid) return;
         if (doc.exists && Array.isArray(doc.data().workspaces)) {
           state.workspaces = doc.data().workspaces;
-          await saveState();
+          saveLocalState();
           renderHome();
           showToast('Your workspaces are up to date.', 'success');
         }
       } catch (e) {
         console.error('Firestore workspace load failed:', e);
+        showToast('Could not load cloud workspaces. Check your connection and account access.', 'warn');
       }
     }
 
@@ -2001,7 +1861,6 @@
       document.getElementById('active-calc-desc').textContent = calc.desc;
 
       const inputsEl = document.getElementById('calc-inputs-container');
-      const simulationLabel = document.getElementById('aureus-sim-calculation-label');
       inputsEl.innerHTML = calc.fields.map(f => `
         <div>
           <label class="text-xs font-semibold block mb-1" style="color: var(--text-muted);">${f.label}</label>
@@ -2018,15 +1877,6 @@
           f.val = vals[f.key];
         });
         const out = calc.compute(vals, ws.currency);
-        const usesSimulatorValues = NidiAureusIntegration.hasAppliedSimulatorValues(
-          aureusConnection.applied,
-          calc.id,
-          vals
-        );
-        simulationLabel.classList.toggle('hidden', !usesSimulatorValues);
-        if (usesSimulatorValues) {
-          out.auditSummary += ' Includes Aureus simulator input; this is not real brokerage data.';
-        }
         renderCalcResults(out);
       };
 
@@ -2374,7 +2224,6 @@
     document.addEventListener('DOMContentLoaded', () => {
       loadState();
       initFirebase();
-      initAureusAuth();
       updateAuthUI();
       renderHome();
 
@@ -2509,9 +2358,6 @@
         const vals = {};
         calc.fields.forEach(f => vals[f.key] = f.val);
         const out = calc.compute(vals, ws.currency);
-        if (NidiAureusIntegration.hasAppliedSimulatorValues(aureusConnection.applied, calc.id, vals)) {
-          out.auditSummary += ' Includes Aureus simulator input; this is not real brokerage data.';
-        }
         ws.savedCalcs.unshift({
           id: 'c-' + Date.now(),
           calcId: calc.id,
@@ -2646,24 +2492,18 @@
           document.getElementById(btn.dataset.closeModal).classList.add('hidden');
         });
       });
-      document.querySelectorAll('[data-close-modal="modal-aureus"]').forEach(btn => {
-        btn.addEventListener('click', abandonAureusImportFlow);
-      });
-
       const openAureus = () => document.getElementById('modal-aureus').classList.remove('hidden');
       document.getElementById('btn-open-aureus').addEventListener('click', openAureus);
       document.getElementById('btn-home-aureus').addEventListener('click', openAureus);
-      document.getElementById('btn-aureus-connect').addEventListener('click', connectAureus);
-      document.getElementById('btn-aureus-fetch').addEventListener('click', fetchAureusSimulatorInputs);
-      document.getElementById('btn-aureus-disconnect').addEventListener('click', disconnectAureus);
-      document.getElementById('aureus-value-kind').addEventListener('change', renderAureusPrefillOptions);
-      document.getElementById('aureus-position-select').addEventListener('change', renderAureusPrefillOptions);
-      document.getElementById('aureus-calc-select').addEventListener('change', renderAureusPrefillOptions);
-      document.getElementById('btn-aureus-apply').addEventListener('click', applyAureusSimulatorValue);
 
       const openImport = () => document.getElementById('modal-import').classList.remove('hidden');
       document.getElementById('btn-open-import').addEventListener('click', openImport);
       document.getElementById('btn-home-import').addEventListener('click', openImport);
+      document.getElementById('btn-aureus-manual-import').addEventListener('click', () => {
+        document.getElementById('modal-aureus').classList.add('hidden');
+        document.getElementById('import-source-select').value = 'Aureus simulator JSON';
+        openImport();
+      });
 
       // Import from ChatGPT / AI
       document.getElementById('btn-confirm-ai-import').addEventListener('click', () => {
@@ -2677,7 +2517,7 @@
         ws.notes.unshift({
           id: 'n-ai-' + Date.now(),
           title: `Imported from ${src}`,
-          tag: 'AI Import',
+          tag: src === 'Aureus simulator JSON' ? 'Unverified JSON' : 'AI Import',
           body: raw,
           updatedAt: 'Just now'
         });
@@ -2699,9 +2539,6 @@
             showToast('Could not sign out. Please try again.', 'warn');
             return;
           }
-          state.user = null;
-          saveState();
-          updateAuthUI();
           showToast('Signed out.');
           return;
         }
@@ -2711,7 +2548,9 @@
             await fbAuth.signInWithPopup(provider);
             showToast('Signed in with Google!', 'success');
           } catch (e) {
-            showToast('Sign in failed. Please try again.', 'warn');
+            const code = e && typeof e.code === 'string' ? e.code : 'unknown';
+            console.error('NIDI Google sign-in failed:', code);
+            showToast(`NIDI sign-in failed (${code}). Share this error code and the deployed URL to troubleshoot.`, 'warn');
           }
         }
       });
