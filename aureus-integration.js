@@ -22,6 +22,117 @@
     return typeof value === 'number' && Number.isFinite(value);
   }
 
+  function buildSimulatorRequestHeaders(aureusToken, nidiToken) {
+    if (typeof aureusToken !== 'string' || !aureusToken.trim() ||
+        typeof nidiToken !== 'string' || !nidiToken.trim()) {
+      throw new Error('Both NIDI and Aureus sign-in tokens are required.');
+    }
+
+    return {
+      Authorization: `Bearer ${aureusToken}`,
+      'X-NIDI-ID-Token': nidiToken,
+      Accept: 'application/json'
+    };
+  }
+
+  function applyLinkResponse(connection, action, succeeded) {
+    if (action !== 'link' && action !== 'unlink') {
+      throw new Error('Unsupported Aureus link action.');
+    }
+    if (!succeeded) return connection.linkStatus;
+    connection.linkStatus = action === 'link' ? 'linked' : 'unlinked';
+    return connection.linkStatus;
+  }
+
+  function getLinkStatusMessage(status) {
+    if (status === 'linked') {
+      return 'Linked to Aureus. This is persistent authorization; it does not mean NIDI is online.';
+    }
+    if (status === 'unlinked') return 'Not linked to Aureus.';
+    return 'Link status unknown. Choose Connect to request the persistent link.';
+  }
+
+  function getLinkHttpErrorMessage(status) {
+    if (status === 401) return 'One or both sign-in tokens were rejected or expired. Sign in to NIDI and Aureus again; link status was not changed.';
+    if (status === 403) return 'Aureus denied the link request. Verify both sign-in sessions, matching email claims, and the allowed NIDI origin. Email addresses are not displayed; link status was not changed.';
+    if (status === 404) return 'Aureus did not confirm the link change (404). The endpoint may not be deployed; link status was not changed.';
+    if (status >= 500) return 'Aureus could not confirm the link change. Link status was not changed.';
+    return 'Aureus could not confirm the link change (HTTP ' + status + '). Link status was not changed.';
+  }
+
+  function ensureAureusWorkspace(workspaces) {
+    let workspace = workspaces.find((item) =>
+      item && (item.aureusManaged === true ||
+        (typeof item.name === 'string' && item.name.trim().toLowerCase() === 'aureus'))
+    );
+    if (!workspace) {
+      let id = 'ws-aureus';
+      let suffix = 2;
+      while (workspaces.some((item) => item && item.id === id)) {
+        id = 'ws-aureus-' + suffix++;
+      }
+      workspace = {
+        id,
+        name: 'Aureus',
+        company: 'Aureus Simulator',
+        currency: '$',
+        mode: 'trader',
+        aureusManaged: true,
+        updatedAt: 'Just now',
+        savedCalcs: [],
+        notes: [],
+        meetings: []
+      };
+      workspaces.push(workspace);
+    }
+
+    workspace.name = 'Aureus';
+    workspace.company = 'Aureus Simulator';
+    workspace.mode = 'trader';
+    workspace.currency = '$';
+    workspace.aureusManaged = true;
+    workspace.savedCalcs = Array.isArray(workspace.savedCalcs) ? workspace.savedCalcs : [];
+    workspace.notes = Array.isArray(workspace.notes) ? workspace.notes : [];
+    workspace.meetings = Array.isArray(workspace.meetings) ? workspace.meetings : [];
+    return workspace;
+  }
+
+  function removeAureusWorkspaceSnapshot(workspaces) {
+    workspaces.forEach((workspace) => {
+      if (Array.isArray(workspace.notes)) {
+        workspace.notes = workspace.notes.filter((note) => note.id !== 'aureus-simulator-inputs');
+      }
+    });
+  }
+
+  function upsertAureusWorkspaceSnapshot(workspaces, snapshot) {
+    const workspace = ensureAureusWorkspace(workspaces);
+    const note = {
+      id: 'aureus-simulator-inputs',
+      title: 'Aureus Simulator Inputs',
+      tag: 'Simulation only',
+      body: JSON.stringify({
+        source: 'aureus',
+        dataType: 'simulated_portfolio',
+        simulationOnly: true,
+        currency: snapshot.currency,
+        retrievedAt: snapshot.retrievedAt,
+        snapshotUpdatedAt: snapshot.snapshotUpdatedAt,
+        cashBalance: snapshot.portfolio.cashBalance,
+        openPositions: snapshot.portfolio.openPositions
+      }, null, 2),
+      updatedAt: new Date().toISOString()
+    };
+    const existingIndex = workspace.notes.findIndex((item) => item.id === note.id);
+    if (existingIndex === -1) {
+      workspace.notes.unshift(note);
+    } else {
+      workspace.notes[existingIndex] = note;
+    }
+    workspace.updatedAt = 'Just now';
+    return workspace;
+  }
+
   function isIsoTimestamp(value) {
     return typeof value === 'string' &&
       /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
@@ -136,9 +247,9 @@
   }
 
   function getHttpErrorMessage(status) {
-    if (status === 401) return 'Aureus sign-in expired or was rejected. Reconnect and try again.';
-    if (status === 403) return 'Aureus denied access to this simulator snapshot.';
-    if (status === 404) return 'No simulator snapshot was found, or the Aureus endpoint is not deployed yet.';
+    if (status === 401) return 'One or both sign-in tokens expired or were rejected. Sign in to NIDI and Aureus again, then retry.';
+    if (status === 403) return 'Aureus denied this request. Verify both sign-in sessions are active and include email claims, the accounts match, and this NIDI origin is authorized. Email addresses are not displayed.';
+    if (status === 404) return 'No saved Aureus simulator snapshot was found, or the Aureus endpoint is not deployed. No data was imported.';
     if (status >= 500) return 'The Aureus service is unavailable. Try again later.';
     return 'Aureus could not provide simulator inputs (HTTP ' + status + ').';
   }
@@ -151,6 +262,11 @@
     connection.user = null;
     connection.snapshot = null;
     connection.applied = null;
+  }
+
+  function clearFetchedSnapshot(connection) {
+    connection.requestId++;
+    connection.snapshot = null;
   }
 
   function restoreAppliedValues(calculators, applied) {
@@ -174,6 +290,13 @@
   }
 
   return {
+    buildSimulatorRequestHeaders,
+    applyLinkResponse,
+    getLinkStatusMessage,
+    getLinkHttpErrorMessage,
+    ensureAureusWorkspace,
+    removeAureusWorkspaceSnapshot,
+    upsertAureusWorkspaceSnapshot,
     validateSimulatorSnapshot,
     getPrefillTargets,
     buildPrefillValues,
@@ -182,6 +305,7 @@
     getHttpErrorMessage,
     getNetworkErrorMessage,
     clearConnectionData,
+    clearFetchedSnapshot,
     restoreAppliedValues,
     isCurrentRequest
   };

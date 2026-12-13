@@ -71,6 +71,109 @@ test('validates simulator metadata and excludes closed positions', () => {
   assert.equal(Object.hasOwn(result.portfolio, 'closedPositions'), false);
 });
 
+test('builds the endpoint request with both ID tokens in their required headers', () => {
+  assert.deepEqual(integration.buildSimulatorRequestHeaders('aureus-token', 'nidi-token'), {
+    Authorization: 'Bearer aureus-token',
+    'X-NIDI-ID-Token': 'nidi-token',
+    Accept: 'application/json'
+  });
+  assert.throws(() => integration.buildSimulatorRequestHeaders('aureus-token', ''));
+  assert.match(html, /aureusUser\.getIdToken\(\)/);
+  assert.match(html, /nidiUser\.getIdToken\(\)/);
+  assert.match(html, /buildSimulatorRequestHeaders\(aureusToken, nidiToken\)/);
+  assert.match(html, /requestAureusEndpoint\(AUREUS_LINK_ENDPOINT, 'POST'/);
+  assert.match(html, /requestAureusEndpoint\(AUREUS_LINK_ENDPOINT, 'DELETE'/);
+  assert.match(html, /requestAureusEndpoint\(\s*AUREUS_SIMULATOR_ENDPOINT,\s*'GET'/);
+  assert.doesNotMatch(html, /no-cors/);
+  assert.match(html, /btn-aureus-connect'\)\.addEventListener\('click', connectAureus\)/);
+  assert.match(html, /btn-aureus-disconnect'\)\.addEventListener\('click', disconnectAureus\)/);
+});
+
+test('only successful link responses change the displayed persistent link state', () => {
+  const connection = { linkStatus: 'unknown' };
+  assert.equal(integration.applyLinkResponse(connection, 'link', false), 'unknown');
+  assert.match(integration.getLinkStatusMessage(connection.linkStatus), /unknown/i);
+  assert.equal(integration.applyLinkResponse(connection, 'link', true), 'linked');
+  assert.match(integration.getLinkStatusMessage(connection.linkStatus), /persistent authorization/i);
+
+  assert.equal(integration.applyLinkResponse(connection, 'unlink', false), 'linked');
+  assert.match(integration.getLinkStatusMessage(connection.linkStatus), /^Linked/i);
+  assert.equal(integration.applyLinkResponse(connection, 'unlink', true), 'unlinked');
+  assert.equal(integration.getLinkStatusMessage(connection.linkStatus), 'Not linked to Aureus.');
+  assert.match(integration.getLinkHttpErrorMessage(401), /link status was not changed/i);
+  assert.match(integration.getLinkHttpErrorMessage(403), /email addresses are not displayed/i);
+});
+
+test('creates the Aureus Trader workspace and replaces its latest supported-input snapshot', () => {
+  const workspaces = [];
+  const workspace = integration.ensureAureusWorkspace(workspaces);
+  assert.equal(workspaces.length, 1);
+  assert.equal(workspace.name, 'Aureus');
+  assert.equal(workspace.mode, 'trader');
+  assert.equal(workspace.currency, '$');
+
+  const reusedWorkspaces = [{
+    id: 'existing',
+    name: 'Aureus',
+    mode: 'casual',
+    currency: '₹',
+    savedCalcs: [],
+    notes: [{ id: 'keep', title: 'Existing note', body: 'Keep me' }],
+    meetings: []
+  }];
+  const reused = integration.ensureAureusWorkspace(reusedWorkspaces);
+  assert.equal(reusedWorkspaces.length, 1);
+  assert.equal(reused.id, 'existing');
+  assert.equal(reused.mode, 'trader');
+  assert.equal(reused.currency, '$');
+  assert.equal(reused.notes[0].id, 'keep');
+
+  const firstSnapshot = snapshot();
+  integration.upsertAureusWorkspaceSnapshot(workspaces, firstSnapshot);
+  const latestSnapshot = snapshot();
+  latestSnapshot.portfolio.cashBalance = 50000;
+  integration.upsertAureusWorkspaceSnapshot(workspaces, latestSnapshot);
+
+  assert.equal(workspaces.length, 1);
+  assert.equal(workspace.notes.length, 1);
+  const stored = JSON.parse(workspace.notes[0].body);
+  assert.equal(stored.simulationOnly, true);
+  assert.equal(stored.cashBalance, 50000);
+  assert.deepEqual(stored.openPositions, latestSnapshot.portfolio.openPositions);
+  assert.equal(Object.hasOwn(stored, 'closedPositions'), false);
+  const connect = html.match(/async function connectAureus\(\) \{([\s\S]*?)\n    \}/);
+  const fetch = html.match(/async function fetchAureusSimulatorInputs\(\) \{([\s\S]*?)\n    \}/);
+  assert.ok(connect);
+  assert.ok(fetch);
+  assert.match(connect[1], /ensureAureusWorkspace/);
+  assert.match(connect[1], /await fetchAureusSimulatorInputs\(\)/);
+  assert.match(fetch[1], /upsertAureusWorkspaceSnapshot/);
+
+  integration.removeAureusWorkspaceSnapshot(workspaces);
+  assert.equal(workspace.notes.length, 0);
+});
+
+test('keeps NIDI and Aureus authentication sessions separate', () => {
+  assert.match(html, /firebase\.initializeApp\(AUREUS_FIREBASE_CONFIG, 'aureus'\)/);
+  assert.match(html, /aureusConnection\.auth = app\.auth\(\)/);
+  assert.match(html, /if \(nidiUserChanged\) \{\s*await resetAureusForNidiUserChange\(\);/);
+  const loadWorkspaces = html.match(/async function loadFromFirestore\(uid\) \{([\s\S]*?)\n    \}/);
+  assert.ok(loadWorkspaces);
+  assert.match(loadWorkspaces[1], /fbAuth\.currentUser\.uid !== uid/);
+  assert.match(loadWorkspaces[1], /await saveState\(\)/);
+  const connect = html.match(/async function connectAureus\(\) \{([\s\S]*?)\n    \}/);
+  assert.ok(connect);
+  assert.match(connect[1], /if \(nidiWorkspaceLoading\)/);
+  const reset = html.match(/async function resetAureusForNidiUserChange\(\) \{([\s\S]*?)\n    \}/);
+  assert.ok(reset);
+  assert.doesNotMatch(reset[1], /requestAureusEndpoint/);
+  assert.match(reset[1], /removeAureusWorkspaceSnapshot/);
+  const disconnect = html.match(/async function disconnectAureus\(\) \{([\s\S]*?)\n    \}/);
+  assert.ok(disconnect);
+  assert.match(disconnect[1], /auth\.signOut\(\)/);
+  assert.doesNotMatch(disconnect[1], /fbAuth\.signOut\(\)/);
+});
+
 test('accepts empty open positions but rejects non-simulation responses', () => {
   const empty = snapshot();
   empty.portfolio.openPositions = [];
@@ -160,17 +263,18 @@ test('marks only unchanged inputs that still use simulator values', () => {
 });
 
 test('maps endpoint and network failures to explicit messages', () => {
-  assert.match(integration.getHttpErrorMessage(401), /sign-in expired/i);
-  assert.match(integration.getHttpErrorMessage(403), /denied access/i);
+  assert.match(integration.getHttpErrorMessage(401), /both sign-in tokens/i);
+  assert.match(integration.getHttpErrorMessage(403), /email addresses are not displayed/i);
   assert.match(integration.getHttpErrorMessage(404), /not deployed/i);
   assert.match(integration.getHttpErrorMessage(503), /unavailable/i);
   assert.match(integration.getNetworkErrorMessage(), /CORS allowlist/i);
 });
 
-test('manual JSON import controls and handler remain available', () => {
-  assert.match(html, /id="aureus-import-text"/);
-  assert.match(html, /id="btn-import-aureus-confirm"/);
-  assert.match(html, /document\.getElementById\('btn-import-aureus-confirm'\)\.addEventListener/);
+test('Aureus manual JSON import is removed while the general AI importer remains', () => {
+  assert.doesNotMatch(html, /aureus-import-text|btn-import-aureus-confirm|Aureus manual import/);
+  assert.doesNotMatch(html, /value="aureus-teal\.vercel\.app"/);
+  assert.match(html, /id="import-ai-text"/);
+  assert.match(html, /id="btn-confirm-ai-import"/);
 });
 
 test('disconnect clears auth and imported simulator state', () => {
@@ -202,4 +306,25 @@ test('disconnect invalidates any in-flight fetch request', () => {
   connection.requestId++;
   integration.clearConnectionData(connection);
   assert.equal(integration.isCurrentRequest(connection, 4), false);
+});
+
+test('abandoning an import clears the fetched snapshot and invalidates its request', () => {
+  const connection = {
+    user: { uid: 'aureus-user' },
+    snapshot: snapshot(),
+    applied: { 'position-size': { values: { capital: 98000 } } },
+    requestId: 7
+  };
+  integration.clearFetchedSnapshot(connection);
+  assert.equal(connection.snapshot, null);
+  assert.equal(connection.requestId, 8);
+  assert.equal(connection.user.uid, 'aureus-user');
+  assert.deepEqual(connection.applied, { 'position-size': { values: { capital: 98000 } } });
+  assert.match(html, /addEventListener\('click', abandonAureusImportFlow\)/);
+});
+
+test('application requires a separate explicit confirmation without Aureus JSON import', () => {
+  assert.match(html, /window\.confirm\(\s*`Apply simulated Aureus data/);
+  assert.match(html, /id="btn-aureus-apply"/);
+  assert.doesNotMatch(html, /btn-import-aureus-confirm/);
 });
