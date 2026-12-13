@@ -1,0 +1,2226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NIDI — Business Finance, Trading & AI Auditor</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+
+    :root {
+      --bg-app: #F4F7FA;
+      --bg-card: #FFFFFF;
+      --bg-navy: #0B192C;
+      --bg-navy-light: #132844;
+      --accent-emerald: #10B981;
+      --accent-emerald-dark: #059669;
+      --accent-soft: #ECFDF5;
+      --text-main: #0F172A;
+      --text-muted: #64748B;
+      --border-color: #E2E8F0;
+    }
+
+    body.trader-mode {
+      --bg-app: #050B14;
+      --bg-card: #0B1526;
+      --bg-navy: #03070D;
+      --bg-navy-light: #10213A;
+      --accent-emerald: #39FF14;
+      --accent-emerald-dark: #00E676;
+      --accent-soft: rgba(57, 255, 20, 0.12);
+      --text-main: #F1F5F9;
+      --text-muted: #94A3B8;
+      --border-color: #1E293B;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .nidi-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      transition: all 0.2s ease;
+    }
+
+    body.trader-mode .nidi-card:hover {
+      border-color: rgba(57, 255, 20, 0.45);
+      box-shadow: 0 0 20px rgba(57, 255, 20, 0.08);
+    }
+
+    .neon-glow {
+      box-shadow: 0 0 14px rgba(57, 255, 20, 0.35);
+    }
+
+    .btn-primary {
+      background-color: var(--accent-emerald);
+      color: #FFFFFF;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .btn-primary:hover {
+      background-color: var(--accent-emerald-dark);
+      transform: translateY(-1px);
+    }
+    body.trader-mode .btn-primary {
+      background-color: #39FF14;
+      color: #041008;
+      box-shadow: 0 0 14px rgba(57, 255, 20, 0.35);
+    }
+    body.trader-mode .btn-primary:hover {
+      background-color: #52FF33;
+    }
+
+    .input-field {
+      background-color: var(--bg-app);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      border-radius: 0.625rem;
+      padding: 0.55rem 0.85rem;
+      width: 100%;
+      font-size: 0.875rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .input-field:focus {
+      border-color: var(--accent-emerald);
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.3); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/40 shadow-sm" style="background-color: var(--bg-navy); color: #F8FAFC;">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand + Home Link -->
+      <div class="flex items-center gap-3 shrink-0">
+        <button id="btn-go-home" class="flex items-center gap-2.5 text-left group focus:outline-none">
+          <div class="w-9 h-9 rounded-xl flex items-center justify-center shadow-md" style="background: linear-gradient(135deg, #10B981, #059669);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 20V4l8 12L20 4v16"/>
+              <circle cx="20" cy="4" r="2" fill="#39FF14" stroke="none"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-lg tracking-tight text-white">NIDI</span>
+              <span id="header-mode-badge" class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">CASUAL</span>
+            </div>
+            <p class="text-[10px] text-slate-400 hidden sm:block leading-none">Finance • Stocks • AI Auditor</p>
+          </div>
+        </button>
+      </div>
+
+      <!-- Top Search Bar for Business Calculators -->
+      <div class="relative flex-1 max-w-md mx-2">
+        <div class="relative flex items-center">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none"></i>
+          <input id="calc-search-input" type="text" placeholder="Search calculators (Margin, Risk/Reward, EMI, Runway...)"
+            class="w-full pl-9 pr-8 py-2 rounded-xl text-xs sm:text-sm bg-slate-800/80 border border-slate-700 text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400 transition" />
+          <button id="calc-search-clear" class="hidden absolute right-2.5 text-slate-400 hover:text-white">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+        <!-- Search Results Dropdown -->
+        <div id="calc-search-dropdown" class="hidden absolute left-0 right-0 mt-1.5 rounded-xl shadow-2xl border border-slate-700 bg-slate-900 text-white max-h-80 overflow-y-auto z-50 divide-y divide-slate-800">
+        </div>
+      </div>
+
+      <!-- Right Actions: Aureus Connect, Import, Calendar Bell, Firebase/Google Auth -->
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Connect Aureus Button -->
+        <button id="btn-open-aureus" title="Connect with aureus-teal.vercel.app"
+          class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-500/15 text-teal-300 border border-teal-500/30 hover:bg-teal-500/25 transition">
+          <i data-lucide="link-2" class="w-3.5 h-3.5"></i>
+          <span>Aureus</span>
+        </button>
+
+        <!-- Import Data Button -->
+        <button id="btn-open-import" title="Import from Aureus, ChatGPT or AI"
+          class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:border-emerald-400 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Import</span>
+        </button>
+
+        <!-- Calendar Notification Bell -->
+        <button id="btn-open-calendar-quick" title="Meetings & Notifications"
+          class="relative p-2 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-200 hover:border-emerald-400 transition">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+          <span id="notif-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 text-[10px] font-bold text-white flex items-center justify-center">0</span>
+        </button>
+
+        <!-- Firebase Settings -->
+        <button id="btn-open-firebase" title="Firebase Cloud Sync Settings"
+          class="p-2 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-200 hover:border-emerald-400 transition">
+          <i data-lucide="database" class="w-4 h-4"></i>
+        </button>
+
+        <!-- Google Auth Button / User Pill -->
+        <button id="btn-auth-action"
+          class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 hover:bg-slate-100 transition shadow-sm">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          </svg>
+          <span id="auth-btn-label">Google Sign In</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ==================== VIEW 1: HOME SCREEN (WORKSPACES) ==================== -->
+    <section id="view-home" class="space-y-6">
+      <!-- Hero / Status Banner -->
+      <div class="rounded-2xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden"
+        style="background: linear-gradient(125deg, #0B192C 0%, #132E52 60%, #064E3B 100%);">
+        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div class="space-y-2 max-w-2xl">
+            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="firebase-status-text">Local Sync Ready • Connect Firebase Anytime</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Welcome to NIDI Financial Command</h1>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Launch a personalized <strong>Casual</strong> business finance workspace or switch to <strong>Trader</strong> mode for neon-green stock & risk terminals—backed by an AI Company Auditor, meeting alerts, and Aureus/AI data import.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button id="btn-home-aureus" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-teal-500/20 text-teal-200 border border-teal-400/30 hover:bg-teal-500/30 transition flex items-center gap-2">
+              <i data-lucide="external-link" class="w-4 h-4"></i>
+              Connect aureus-teal.vercel.app
+            </button>
+            <button id="btn-home-import" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/10 text-white border border-white/20 hover:bg-white/20 transition flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4 text-emerald-300"></i>
+              Import from ChatGPT / AI
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="nidi-card rounded-xl p-4">
+          <p class="text-xs font-medium text-slate-500">Total Workspaces</p>
+          <p id="stat-workspaces" class="text-2xl font-bold mt-1 font-mono-num">0</p>
+        </div>
+        <div class="nidi-card rounded-xl p-4">
+          <p class="text-xs font-medium text-slate-500">Saved Calculations</p>
+          <p id="stat-calcs" class="text-2xl font-bold mt-1 font-mono-num">0</p>
+        </div>
+        <div class="nidi-card rounded-xl p-4">
+          <p class="text-xs font-medium text-slate-500">Workspace Notes</p>
+          <p id="stat-notes" class="text-2xl font-bold mt-1 font-mono-num">0</p>
+        </div>
+        <div class="nidi-card rounded-xl p-4">
+          <p class="text-xs font-medium text-slate-500">Upcoming Meetings</p>
+          <p id="stat-meetings" class="text-2xl font-bold mt-1 font-mono-num">0</p>
+        </div>
+      </div>
+
+      <!-- Workspaces Header & Filter -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold tracking-tight">Your Workspaces</h2>
+          <p class="text-xs" style="color: var(--text-muted);">Select a workspace to open calculators, notes, calendar & AI auditor.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button data-ws-filter="all" class="ws-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white">All</button>
+          <button data-ws-filter="casual" class="ws-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">Casual Finance</button>
+          <button data-ws-filter="trader" class="ws-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-lime-400 border border-lime-500/30">Trader Mode</button>
+        </div>
+      </div>
+
+      <!-- Workspaces Grid (Last Box is ALWAYS Create New Workspace) -->
+      <div id="workspaces-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: ACTIVE WORKSPACE ==================== -->
+    <section id="view-workspace" class="hidden space-y-5">
+      <!-- Workspace Sub-Header -->
+      <div class="nidi-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <button id="btn-back-workspaces" class="p-2 rounded-xl border hover:opacity-80 transition" style="border-color: var(--border-color);">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          </button>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 id="ws-active-title" class="text-xl font-extrabold tracking-tight">Workspace</h2>
+              <span id="ws-active-mode-pill" class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full">CASUAL</span>
+            </div>
+            <p id="ws-active-meta" class="text-xs mt-0.5" style="color: var(--text-muted);">Company • Currency</p>
+          </div>
+        </div>
+
+        <!-- Mode Switcher (Casual <-> Trader) + Navigation Tabs -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Mode Toggle -->
+          <div class="flex items-center p-1 rounded-xl border" style="border-color: var(--border-color); background-color: var(--bg-app);">
+            <button id="btn-switch-casual" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+              <i data-lucide="briefcase" class="w-3.5 h-3.5"></i> Casual
+            </button>
+            <button id="btn-switch-trader" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+              <i data-lucide="candlestick-chart" class="w-3.5 h-3.5"></i> Trader
+            </button>
+          </div>
+
+          <!-- Workspace Tabs -->
+          <div class="flex items-center gap-1 p-1 rounded-xl border" style="border-color: var(--border-color); background-color: var(--bg-app);">
+            <button data-tab="calculators" class="ws-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Calculators</button>
+            <button data-tab="auditor" class="ws-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> AI Auditor
+            </button>
+            <button data-tab="notes" class="ws-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Notes</button>
+            <button data-tab="calendar" class="ws-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Calendar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 1: CALCULATORS -->
+      <div id="tab-calculators" class="ws-tab-panel grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left Sidebar: Calculator List -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="nidi-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 id="calc-list-heading" class="text-sm font-bold uppercase tracking-wider" style="color: var(--text-muted);">Business Calculators</h3>
+              <span id="calc-count-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full" style="background: var(--accent-soft); color: var(--accent-emerald);">6</span>
+            </div>
+            <div id="calculator-list" class="space-y-2">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Saved Calculations Ledger -->
+          <div class="nidi-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold">Saved in Workspace</h3>
+              <span id="saved-calc-count" class="text-xs" style="color: var(--text-muted);">0 saved</span>
+            </div>
+            <div id="saved-calcs-list" class="space-y-2 max-h-64 overflow-y-auto">
+              <p class="text-xs py-4 text-center" style="color: var(--text-muted);">No saved calculations yet.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Panel: Active Calculator + Chart -->
+        <div class="lg:col-span-8 space-y-5">
+          <div class="nidi-card rounded-2xl p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b" style="border-color: var(--border-color);">
+              <div>
+                <span id="active-calc-mode-tag" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded" style="background: var(--accent-soft); color: var(--accent-emerald);">CASUAL FINANCE</span>
+                <h3 id="active-calc-title" class="text-xl font-bold mt-1">Profit Margin & Markup</h3>
+                <p id="active-calc-desc" class="text-xs mt-0.5" style="color: var(--text-muted);">Calculate gross profit, margin %, and markup %.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-save-calc" class="btn-primary px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5">
+                  <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i> Save to Workspace
+                </button>
+                <button id="btn-audit-calc" class="px-3.5 py-2 rounded-xl text-xs font-semibold border hover:opacity-80 transition flex items-center gap-1.5" style="border-color: var(--border-color);">
+                  <i data-lucide="shield-alert" class="w-3.5 h-3.5" style="color: var(--accent-emerald);"></i> AI Audit
+                </button>
+              </div>
+            </div>
+
+            <!-- Dynamic Inputs -->
+            <div id="calc-inputs-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- Dynamic Results -->
+            <div id="calc-results-container" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- Chart -->
+            <div class="mt-6 pt-5 border-t" style="border-color: var(--border-color);">
+              <div class="relative h-64 w-full">
+                <canvas id="calc-chart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: AI AUDITOR -->
+      <div id="tab-auditor" class="ws-tab-panel hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- Audit Score Card -->
+          <div class="nidi-card rounded-2xl p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--accent-emerald);">NIDI AI Auditor</span>
+                <button id="btn-run-audit" class="btn-primary px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Run Audit
+                </button>
+              </div>
+              <div class="mt-5 flex items-baseline gap-3">
+                <span id="audit-score-val" class="text-5xl font-extrabold font-mono-num">--</span>
+                <span class="text-sm font-semibold" style="color: var(--text-muted);">/ 100 Health Score</span>
+              </div>
+              <p id="audit-verdict-text" class="text-xs mt-2 leading-relaxed" style="color: var(--text-muted);">
+                Click "Run Audit" to inspect your saved calculations, margins, burn rate, and trading risk exposure.
+              </p>
+            </div>
+            <div class="mt-6 pt-4 border-t space-y-2" style="border-color: var(--border-color);">
+              <div class="flex justify-between text-xs">
+                <span style="color: var(--text-muted);">Financials Analyzed</span>
+                <span id="audit-count-items" class="font-bold font-mono-num">0</span>
+              </div>
+              <div class="flex justify-between text-xs">
+                <span style="color: var(--text-muted);">Risk Flags Detected</span>
+                <span id="audit-count-flags" class="font-bold font-mono-num text-amber-500">0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Audit Findings & Flags -->
+          <div class="nidi-card rounded-2xl p-6 lg:col-span-2 space-y-4">
+            <h3 class="text-base font-bold flex items-center gap-2">
+              <i data-lucide="clipboard-check" class="w-4 h-4" style="color: var(--accent-emerald);"></i>
+              Company Audit Findings & Recommendations
+            </h3>
+            <div id="audit-findings-list" class="space-y-3 max-h-72 overflow-y-auto pr-1">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive AI Auditor Chat -->
+        <div class="nidi-card rounded-2xl p-5 sm:p-6">
+          <h3 class="text-base font-bold mb-3 flex items-center gap-2">
+            <i data-lucide="bot" class="w-4 h-4" style="color: var(--accent-emerald);"></i>
+            Ask the AI Company Auditor
+          </h3>
+          <div id="audit-chat-log" class="space-y-3 max-h-64 overflow-y-auto p-3 rounded-xl mb-3" style="background-color: var(--bg-app); border: 1px solid var(--border-color);">
+            <div class="text-xs leading-relaxed">
+              <span class="font-bold" style="color: var(--accent-emerald);">NIDI Auditor:</span>
+              I have access to this workspace's saved calculations and notes. Ask me to review your runway, profit margins, tax readiness, or trading position risk.
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <input id="audit-chat-input" type="text" placeholder="e.g., Audit my cash runway and risk flags..." class="input-field flex-1" />
+            <button id="btn-audit-send" class="btn-primary px-4 py-2 rounded-xl text-xs shrink-0">Ask Auditor</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: NOTES -->
+      <div id="tab-notes" class="ws-tab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-4 nidi-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold">Workspace Notes</h3>
+            <button id="btn-new-note" class="btn-primary px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> New Note
+            </button>
+          </div>
+          <div id="notes-list" class="space-y-2 max-h-96 overflow-y-auto">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+        <div class="lg:col-span-8 nidi-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-3">
+            <input id="note-title-input" type="text" placeholder="Note title (e.g., Q4 Board Meeting & Tax Prep)" class="input-field font-bold text-base" />
+            <button id="btn-save-note" class="btn-primary px-4 py-2 rounded-xl text-xs shrink-0">Save Note</button>
+            <button id="btn-delete-note" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-500 border border-rose-500/30 hover:bg-rose-500/10 shrink-0">Delete</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="note-tag-input" type="text" placeholder="Tag (e.g., Audit, Stock, Tax)" class="input-field max-w-xs text-xs" />
+            <span id="note-saved-indicator" class="text-xs" style="color: var(--text-muted);">Ready</span>
+          </div>
+          <textarea id="note-body-input" rows="12" placeholder="Write financial notes, stock theses, audit observations, or pasted AI summaries..." class="input-field leading-relaxed"></textarea>
+        </div>
+      </div>
+
+      <!-- TAB 4: CALENDAR & MEETING NOTIFICATIONS -->
+      <div id="tab-calendar" class="ws-tab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 nidi-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 id="cal-month-label" class="text-lg font-bold">December 2026</h3>
+              <p class="text-xs" style="color: var(--text-muted);">Click a date to schedule a meeting with live notifications.</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-cal-prev" class="p-2 rounded-lg border" style="border-color: var(--border-color);"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+              <button id="btn-cal-next" class="p-2 rounded-lg border" style="border-color: var(--border-color);"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+            </div>
+          </div>
+          <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold uppercase" style="color: var(--text-muted);">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+          </div>
+          <div id="calendar-grid" class="grid grid-cols-7 gap-1.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-4">
+          <div class="nidi-card rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold">Schedule Meeting / Audit Alert</h3>
+              <button id="btn-test-notif" class="text-xs font-semibold px-2.5 py-1 rounded-lg border" style="border-color: var(--border-color); color: var(--accent-emerald);">
+                Test Notification
+              </button>
+            </div>
+            <input id="mtg-title" type="text" placeholder="Meeting title (e.g., Q4 CFO Audit Review)" class="input-field" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="mtg-date" type="date" class="input-field" />
+              <input id="mtg-time" type="time" class="input-field" />
+            </div>
+            <select id="mtg-remind" class="input-field">
+              <option value="0">Notify at meeting time</option>
+              <option value="5">Notify 5 minutes before</option>
+              <option value="15" selected>Notify 15 minutes before</option>
+              <option value="60">Notify 1 hour before</option>
+            </select>
+            <button id="btn-add-meeting" class="btn-primary w-full py-2.5 rounded-xl text-xs">Add Meeting & Enable Alert</button>
+          </div>
+
+          <div class="nidi-card rounded-2xl p-5 space-y-3">
+            <h3 class="text-sm font-bold">Upcoming Meetings</h3>
+            <div id="meetings-list" class="space-y-2 max-h-60 overflow-y-auto">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal: Create New Workspace -->
+  <div id="modal-create-ws" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="nidi-card rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold">Create New Workspace</h3>
+        <button data-close-modal="modal-create-ws" class="p-1 rounded-lg hover:opacity-70"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs font-semibold block mb-1">Workspace Name</label>
+          <input id="new-ws-name" type="text" placeholder="e.g., Apex Corp Q4 or Nifty Swing Desk" class="input-field" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-semibold block mb-1">Company / Entity</label>
+            <input id="new-ws-company" type="text" placeholder="e.g., Apex Pvt Ltd" class="input-field" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold block mb-1">Currency</label>
+            <select id="new-ws-currency" class="input-field">
+              <option value="₹">INR (₹)</option>
+              <option value="$">USD ($)</option>
+              <option value="€">EUR (€)</option>
+              <option value="£">GBP (£)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-semibold block mb-1.5">Workspace Mode</label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="create-mode-casual" class="p-3 rounded-xl border-2 text-left transition border-emerald-500 bg-emerald-500/10">
+              <div class="flex items-center gap-2 font-bold text-sm text-emerald-600">
+                <i data-lucide="briefcase" class="w-4 h-4"></i> Casual
+              </div>
+              <p class="text-[11px] mt-1 opacity-80">Normal business finance, margins, EMI, cashflow & tax.</p>
+            </button>
+            <button type="button" id="create-mode-trader" class="p-3 rounded-xl border-2 text-left transition border-slate-700 bg-slate-900 text-slate-200">
+              <div class="flex items-center gap-2 font-bold text-sm" style="color: #39FF14;">
+                <i data-lucide="candlestick-chart" class="w-4 h-4"></i> Trader
+              </div>
+              <p class="text-[11px] mt-1 text-slate-400">Neon green terminal, stocks, risk/reward, leverage & Kelly.</p>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button data-close-modal="modal-create-ws" class="px-4 py-2 rounded-xl text-xs font-semibold border" style="border-color: var(--border-color);">Cancel</button>
+        <button id="btn-confirm-create-ws" class="btn-primary px-5 py-2 rounded-xl text-xs">Create Workspace</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Connect Aureus (aureus-teal.vercel.app) -->
+  <div id="modal-aureus" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="nidi-card rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-teal-500/20 text-teal-400 flex items-center justify-center">
+            <i data-lucide="link-2" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-lg font-bold">Connect aureus-teal.vercel.app</h3>
+        </div>
+        <button data-close-modal="modal-aureus" class="p-1 rounded-lg hover:opacity-70"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs leading-relaxed" style="color: var(--text-muted);">
+        Link your NIDI workspace with <strong>aureus-teal.vercel.app</strong> to bridge portfolios, financial statements, and audit logs. You can launch Aureus directly or import exported Aureus data below.
+      </p>
+      <div class="p-3.5 rounded-xl border flex items-center justify-between gap-3" style="border-color: var(--border-color); background-color: var(--bg-app);">
+        <div>
+          <p class="text-xs font-bold">aureus-teal.vercel.app</p>
+          <p id="aureus-conn-status" class="text-[11px] text-teal-500 font-medium">Ready to link</p>
+        </div>
+        <div class="flex gap-2">
+          <a href="https://aureus-teal.vercel.app" target="_blank" rel="noopener noreferrer"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-600 text-white hover:bg-teal-500 transition flex items-center gap-1">
+            Open Site <i data-lucide="external-link" class="w-3 h-3"></i>
+          </a>
+          <button id="btn-toggle-aureus-link" class="px-3 py-1.5 rounded-lg text-xs font-semibold border" style="border-color: var(--border-color);">
+            Mark Connected
+          </button>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-semibold block mb-1">Import Data from Aureus (Paste JSON or Metrics)</label>
+        <textarea id="aureus-import-text" rows="4" placeholder='{"revenue": 450000, "expenses": 290000, "cash": 1200000, "note": "Synced from Aureus"}' class="input-field font-mono-num text-xs"></textarea>
+      </div>
+      <div class="flex justify-between items-center pt-1">
+        <button id="btn-load-sample-aureus" class="text-xs font-semibold text-teal-500 hover:underline">Load Sample Aureus Data</button>
+        <button id="btn-import-aureus-confirm" class="btn-primary px-4 py-2 rounded-xl text-xs">Import into Workspace</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Import from ChatGPT / Other AI / Aureus -->
+  <div id="modal-import" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="nidi-card rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-5 h-5" style="color: var(--accent-emerald);"></i>
+          Import from ChatGPT, AI or Aureus
+        </h3>
+        <button data-close-modal="modal-import" class="p-1 rounded-lg hover:opacity-70"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs" style="color: var(--text-muted);">
+        Paste financial breakdowns, stock watchlists, JSON, or notes from ChatGPT, Claude, Gemini, or <strong>aureus-teal.vercel.app</strong>. NIDI extracts key figures and saves them into your active workspace.
+      </p>
+      <select id="import-source-select" class="input-field text-xs">
+        <option value="ChatGPT">Source: ChatGPT</option>
+        <option value="aureus-teal.vercel.app">Source: aureus-teal.vercel.app</option>
+        <option value="Other AI">Source: Other AI (Claude / Gemini / Perplexity)</option>
+      </select>
+      <textarea id="import-ai-text" rows="6" placeholder="Paste AI output here (e.g., Revenue: 500000, Expenses: 320000, Stop-Loss: 142.50, Target: 168.00, Audit notes...)" class="input-field text-xs"></textarea>
+      <div class="flex justify-end gap-2">
+        <button data-close-modal="modal-import" class="px-4 py-2 rounded-xl text-xs font-semibold border" style="border-color: var(--border-color);">Cancel</button>
+        <button id="btn-confirm-ai-import" class="btn-primary px-4 py-2 rounded-xl text-xs">Parse & Import to Workspace</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Firebase Config & Google Auth -->
+  <div id="modal-firebase" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="nidi-card rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold flex items-center gap-2">
+          <i data-lucide="database" class="w-5 h-5" style="color: var(--accent-emerald);"></i>
+          Firebase Cloud & Google Auth Setup
+        </h3>
+        <button data-close-modal="modal-firebase" class="p-1 rounded-lg hover:opacity-70"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs leading-relaxed" style="color: var(--text-muted);">
+        Paste your Firebase Web App config JSON to enable live <strong>Google Sign-In</strong> and <strong>Cloud Firestore</strong> persistence across devices. Without config, NIDI runs seamlessly in local persistence mode.
+      </p>
+      <textarea id="firebase-config-input" rows="6" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", "storageBucket": "...", "messagingSenderId": "...", "appId": "..."}' class="input-field font-mono-num text-xs"></textarea>
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <button id="btn-demo-google-login" class="px-3.5 py-2 rounded-xl text-xs font-semibold border" style="border-color: var(--border-color);">
+          Use Demo Google Account
+        </button>
+        <div class="flex gap-2">
+          <button id="btn-save-firebase-config" class="btn-primary px-4 py-2 rounded-xl text-xs">Save & Connect Firebase</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm"></div>
+
+  <script>
+    // ==================== CALCULATOR DEFINITIONS ====================
+    const CALCULATORS = [
+      // CASUAL MODE (Normal Business Finance)
+      {
+        id: 'profit-margin',
+        mode: 'casual',
+        name: 'Profit Margin & Markup',
+        desc: 'Compute gross profit, net margin %, and markup % for products or services.',
+        icon: 'percent',
+        fields: [
+          { key: 'cost', label: 'Cost of Goods / Service', val: 65000 },
+          { key: 'revenue', label: 'Selling Price / Revenue', val: 100000 },
+          { key: 'overhead', label: 'Operating Overhead', val: 12000 },
+          { key: 'taxRate', label: 'Effective Tax (%)', val: 18 }
+        ],
+        compute: (v, cur) => {
+          const gross = v.revenue - v.cost;
+          const margin = v.revenue > 0 ? (gross / v.revenue) * 100 : 0;
+          const markup = v.cost > 0 ? (gross / v.cost) * 100 : 0;
+          const ebt = gross - v.overhead;
+          const net = ebt > 0 ? ebt * (1 - v.taxRate / 100) : ebt;
+          return {
+            metrics: [
+              { label: 'Gross Profit', value: fmtCur(gross, cur), tone: gross >= 0 ? 'good' : 'bad' },
+              { label: 'Gross Margin', value: margin.toFixed(2) + '%', tone: margin >= 25 ? 'good' : 'warn' },
+              { label: 'Markup %', value: markup.toFixed(2) + '%', tone: 'neutral' },
+              { label: 'Net Profit (After Tax)', value: fmtCur(net, cur), tone: net >= 0 ? 'good' : 'bad' }
+            ],
+            chart: {
+              type: 'doughnut',
+              labels: ['COGS', 'Overhead', 'Tax', 'Net Profit'],
+              data: [Math.max(0, v.cost), Math.max(0, v.overhead), Math.max(0, ebt > 0 ? ebt * (v.taxRate / 100) : 0), Math.max(0, net)]
+            },
+            auditSummary: `Gross margin ${margin.toFixed(1)}%, net profit ${fmtCur(net, cur)}.`
+          };
+        }
+      },
+      {
+        id: 'break-even',
+        mode: 'casual',
+        name: 'Break-Even Analysis',
+        desc: 'Find exact unit volume and revenue needed to cover fixed and variable costs.',
+        icon: 'scale',
+        fields: [
+          { key: 'fixed', label: 'Monthly Fixed Costs', val: 120000 },
+          { key: 'price', label: 'Selling Price per Unit', val: 2500 },
+          { key: 'varCost', label: 'Variable Cost per Unit', val: 1100 },
+          { key: 'targetUnits', label: 'Projected Units / Month', val: 150 }
+        ],
+        compute: (v, cur) => {
+          const contrib = v.price - v.varCost;
+          const beUnits = contrib > 0 ? Math.ceil(v.fixed / contrib) : 0;
+          const beRev = beUnits * v.price;
+          const projProfit = (v.targetUnits * contrib) - v.fixed;
+          const pts = [0, Math.round(beUnits * 0.5), beUnits, Math.round(beUnits * 1.5), Math.max(v.targetUnits, Math.round(beUnits * 2))];
+          return {
+            metrics: [
+              { label: 'Break-Even Units', value: beUnits.toLocaleString() + ' units', tone: 'neutral' },
+              { label: 'Break-Even Revenue', value: fmtCur(beRev, cur), tone: 'neutral' },
+              { label: 'Contribution / Unit', value: fmtCur(contrib, cur), tone: contrib > 0 ? 'good' : 'bad' },
+              { label: 'Projected Net Profit', value: fmtCur(projProfit, cur), tone: projProfit >= 0 ? 'good' : 'bad' }
+            ],
+            chart: {
+              type: 'line',
+              labels: pts.map(u => u + 'u'),
+              datasets: [
+                { label: 'Revenue', data: pts.map(u => u * v.price), borderColor: '#10B981' },
+                { label: 'Total Cost', data: pts.map(u => v.fixed + u * v.varCost), borderColor: '#EF4444' }
+              ]
+            },
+            auditSummary: `Break-even at ${beUnits} units (${fmtCur(beRev, cur)}); projected profit ${fmtCur(projProfit, cur)}.`
+          };
+        }
+      },
+      {
+        id: 'cash-runway',
+        mode: 'casual',
+        name: 'Cash Flow & Runway',
+        desc: 'Track monthly net burn, cash runway in months, and 6-month cash projection.',
+        icon: 'wallet',
+        fields: [
+          { key: 'cash', label: 'Cash on Hand', val: 1800000 },
+          { key: 'rev', label: 'Monthly Revenue', val: 320000 },
+          { key: 'exp', label: 'Monthly Expenses', val: 470000 },
+          { key: 'growth', label: 'Monthly Rev Growth (%)', val: 5 }
+        ],
+        compute: (v, cur) => {
+          const burn = v.exp - v.rev;
+          const runway = burn > 0 ? (v.cash / burn) : Infinity;
+          const months = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6'];
+          let bal = v.cash;
+          let curRev = v.rev;
+          const series = months.map(() => {
+            bal = bal + curRev - v.exp;
+            curRev = curRev * (1 + v.growth / 100);
+            return Math.round(bal);
+          });
+          return {
+            metrics: [
+              { label: 'Monthly Net Burn', value: burn > 0 ? fmtCur(burn, cur) : 'Cash Positive', tone: burn <= 0 ? 'good' : 'warn' },
+              { label: 'Cash Runway', value: runway === Infinity ? 'Infinite' : runway.toFixed(1) + ' mos', tone: runway >= 12 ? 'good' : 'bad' },
+              { label: '6-Month Cash Est.', value: fmtCur(series[5], cur), tone: series[5] > 0 ? 'good' : 'bad' },
+              { label: 'Burn Coverage', value: v.exp > 0 ? ((v.rev / v.exp) * 100).toFixed(1) + '%' : '100%', tone: 'neutral' }
+            ],
+            chart: {
+              type: 'bar',
+              labels: months,
+              data: series
+            },
+            auditSummary: `Cash ${fmtCur(v.cash, cur)}, monthly burn ${fmtCur(Math.max(0, burn), cur)}, runway ${runway === Infinity ? 'Infinite' : runway.toFixed(1) + ' months'}.`
+          };
+        }
+      },
+      {
+        id: 'loan-emi',
+        mode: 'casual',
+        name: 'Business Loan & EMI',
+        desc: 'Calculate monthly installment, total interest cost, and principal split.',
+        icon: 'landmark',
+        fields: [
+          { key: 'principal', label: 'Loan Principal', val: 1000000 },
+          { key: 'rate', label: 'Annual Interest (%)', val: 10.5 },
+          { key: 'months', label: 'Tenure (Months)', val: 36 },
+          { key: 'fee', label: 'Processing Fee (%)', val: 1 }
+        ],
+        compute: (v, cur) => {
+          const r = (v.rate / 100) / 12;
+          const n = Math.max(1, v.months);
+          const emi = r > 0 ? (v.principal * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1) : v.principal / n;
+          const totalPay = emi * n;
+          const totalInt = totalPay - v.principal;
+          const procFee = v.principal * (v.fee / 100);
+          return {
+            metrics: [
+              { label: 'Monthly EMI', value: fmtCur(emi, cur), tone: 'neutral' },
+              { label: 'Total Interest', value: fmtCur(totalInt, cur), tone: 'warn' },
+              { label: 'Processing Fee', value: fmtCur(procFee, cur), tone: 'neutral' },
+              { label: 'Total Repayment', value: fmtCur(totalPay + procFee, cur), tone: 'neutral' }
+            ],
+            chart: {
+              type: 'doughnut',
+              labels: ['Principal', 'Total Interest', 'Fees'],
+              data: [Math.max(0, v.principal), Math.max(0, totalInt), Math.max(0, procFee)]
+            },
+            auditSummary: `Loan ${fmtCur(v.principal, cur)} at ${v.rate}% for ${n}m -> EMI ${fmtCur(emi, cur)}.`
+          };
+        }
+      },
+      {
+        id: 'gst-tax',
+        mode: 'casual',
+        name: 'GST / VAT Invoice Tax',
+        desc: 'Compute tax component, CGST/SGST split, and final invoice value.',
+        icon: 'receipt',
+        fields: [
+          { key: 'amount', label: 'Base Amount', val: 50000 },
+          { key: 'gst', label: 'GST / VAT Rate (%)', val: 18 },
+          { key: 'discount', label: 'Trade Discount (%)', val: 5 },
+          { key: 'qty', label: 'Invoice Quantity', val: 1 }
+        ],
+        compute: (v, cur) => {
+          const sub = v.amount * v.qty * (1 - v.discount / 100);
+          const tax = sub * (v.gst / 100);
+          const total = sub + tax;
+          return {
+            metrics: [
+              { label: 'Taxable Value', value: fmtCur(sub, cur), tone: 'neutral' },
+              { label: 'Total Tax', value: fmtCur(tax, cur), tone: 'warn' },
+              { label: 'CGST / SGST (Each)', value: fmtCur(tax / 2, cur), tone: 'neutral' },
+              { label: 'Grand Invoice Total', value: fmtCur(total, cur), tone: 'good' }
+            ],
+            chart: {
+              type: 'bar',
+              labels: ['Taxable Base', 'CGST', 'SGST', 'Grand Total'],
+              data: [sub, tax / 2, tax / 2, total]
+            },
+            auditSummary: `Invoice taxable ${fmtCur(sub, cur)}, GST ${v.gst}% (${fmtCur(tax, cur)}), total ${fmtCur(total, cur)}.`
+          };
+        }
+      },
+      {
+        id: 'roi-payback',
+        mode: 'casual',
+        name: 'ROI & Payback Period',
+        desc: 'Evaluate project return on investment, annualized ROI, and payback time.',
+        icon: 'trending-up',
+        fields: [
+          { key: 'invest', label: 'Initial Investment', val: 500000 },
+          { key: 'annualRet', label: 'Annual Net Return', val: 180000 },
+          { key: 'years', label: 'Project Horizon (Years)', val: 5 },
+          { key: 'salvage', label: 'Exit / Salvage Value', val: 50000 }
+        ],
+        compute: (v, cur) => {
+          const totalRet = (v.annualRet * v.years) + v.salvage;
+          const netGain = totalRet - v.invest;
+          const roi = v.invest > 0 ? (netGain / v.invest) * 100 : 0;
+          const payback = v.annualRet > 0 ? (v.invest / v.annualRet) : 0;
+          return {
+            metrics: [
+              { label: 'Net Gain', value: fmtCur(netGain, cur), tone: netGain >= 0 ? 'good' : 'bad' },
+              { label: 'Total ROI %', value: roi.toFixed(1) + '%', tone: roi >= 20 ? 'good' : 'warn' },
+              { label: 'Annualized ROI', value: (v.years > 0 ? (roi / v.years).toFixed(1) : 0) + '%', tone: 'neutral' },
+              { label: 'Payback Period', value: payback.toFixed(2) + ' yrs', tone: payback <= 3 ? 'good' : 'warn' }
+            ],
+            chart: {
+              type: 'line',
+              labels: Array.from({ length: Math.max(1, Math.min(10, Math.round(v.years))) + 1 }, (_, i) => 'Y' + i),
+              datasets: [{
+                label: 'Cumulative Cashflow',
+                data: Array.from({ length: Math.max(1, Math.min(10, Math.round(v.years))) + 1 }, (_, i) => i === 0 ? -v.invest : -v.invest + i * v.annualRet),
+                borderColor: '#10B981'
+              }]
+            },
+            auditSummary: `ROI ${roi.toFixed(1)}% over ${v.years} yrs, payback ${payback.toFixed(2)} yrs.`
+          };
+        }
+      },
+
+      // TRADER MODE (Trading Related Items - Neon Green Theme)
+      {
+        id: 'position-size',
+        mode: 'trader',
+        name: 'Position Size & Risk/Reward',
+        desc: 'Calculate exact share quantity, max capital at risk, and R:R ratio before entry.',
+        icon: 'crosshair',
+        fields: [
+          { key: 'capital', label: 'Trading Capital', val: 500000 },
+          { key: 'riskPct', label: 'Risk per Trade (%)', val: 1.5 },
+          { key: 'entry', label: 'Entry Price', val: 250 },
+          { key: 'stop', label: 'Stop-Loss Price', val: 238 },
+          { key: 'target', label: 'Target Price', val: 286 }
+        ],
+        compute: (v, cur) => {
+          const maxRisk = v.capital * (v.riskPct / 100);
+          const riskPerShare = Math.abs(v.entry - v.stop);
+          const rewardPerShare = Math.abs(v.target - v.entry);
+          const shares = riskPerShare > 0 ? Math.floor(maxRisk / riskPerShare) : 0;
+          const posVal = shares * v.entry;
+          const rr = riskPerShare > 0 ? (rewardPerShare / riskPerShare) : 0;
+          const potProfit = shares * rewardPerShare;
+          return {
+            metrics: [
+              { label: 'Shares / Qty', value: shares.toLocaleString(), tone: 'good' },
+              { label: 'Position Value', value: fmtCur(posVal, cur), tone: 'neutral' },
+              { label: 'Risk : Reward', value: '1 : ' + rr.toFixed(2), tone: rr >= 2 ? 'good' : 'warn' },
+              { label: 'Max Risk / Profit', value: `${fmtCur(maxRisk, cur)} / ${fmtCur(potProfit, cur)}`, tone: 'neutral' }
+            ],
+            chart: {
+              type: 'bar',
+              labels: ['Max Risk', 'Potential Profit', 'Position Size'],
+              data: [maxRisk, potProfit, posVal]
+            },
+            auditSummary: `Trader Risk ${v.riskPct}% (${fmtCur(maxRisk, cur)}), R:R 1:${rr.toFixed(2)}, Qty ${shares}.`
+          };
+        }
+      },
+      {
+        id: 'stock-pnl',
+        mode: 'trader',
+        name: 'Stock P&L & Brokerage',
+        desc: 'Compute gross P&L, brokerage/STT fees, net profit, and breakeven exit.',
+        icon: 'candlestick-chart',
+        fields: [
+          { key: 'buy', label: 'Buy Price', val: 1240 },
+          { key: 'sell', label: 'Sell Price', val: 1365 },
+          { key: 'qty', label: 'Quantity (Shares)', val: 100 },
+          { key: 'feePct', label: 'Total Fees & Taxes (%)', val: 0.15 }
+        ],
+        compute: (v, cur) => {
+          const buyVal = v.buy * v.qty;
+          const sellVal = v.sell * v.qty;
+          const fees = (buyVal + sellVal) * (v.feePct / 100);
+          const gross = sellVal - buyVal;
+          const net = gross - fees;
+          const roi = buyVal > 0 ? (net / buyVal) * 100 : 0;
+          return {
+            metrics: [
+              { label: 'Gross P&L', value: fmtCur(gross, cur), tone: gross >= 0 ? 'good' : 'bad' },
+              { label: 'Brokerage & Taxes', value: fmtCur(fees, cur), tone: 'warn' },
+              { label: 'Net P&L', value: fmtCur(net, cur), tone: net >= 0 ? 'good' : 'bad' },
+              { label: 'Trade Return %', value: roi.toFixed(2) + '%', tone: roi >= 0 ? 'good' : 'bad' }
+            ],
+            chart: {
+              type: 'bar',
+              labels: ['Buy Value', 'Sell Value', 'Fees', 'Net P&L'],
+              data: [buyVal, sellVal, fees, net]
+            },
+            auditSummary: `Stock trade ${v.qty} sh, Net P&L ${fmtCur(net, cur)} (${roi.toFixed(2)}%).`
+          };
+        }
+      },
+      {
+        id: 'cagr-compounding',
+        mode: 'trader',
+        name: 'CAGR & Portfolio Compounding',
+        desc: 'Project compound annual growth rate and multi-year trading equity curve.',
+        icon: 'line-chart',
+        fields: [
+          { key: 'start', label: 'Starting Portfolio', val: 250000 },
+          { key: 'monthly', label: 'Monthly Addition', val: 15000 },
+          { key: 'cagr', label: 'Expected Annual Return (%)', val: 18 },
+          { key: 'years', label: 'Years', val: 10 }
+        ],
+        compute: (v, cur) => {
+          const r = (v.cagr / 100) / 12;
+          const yrs = Math.max(1, Math.min(30, Math.round(v.years)));
+          let bal = v.start;
+          const labels = ['Y0'];
+          const data = [Math.round(bal)];
+          for (let y = 1; y <= yrs; y++) {
+            for (let m = 0; m < 12; m++) {
+              bal = (bal + v.monthly) * (1 + r);
+            }
+            labels.push('Y' + y);
+            data.push(Math.round(bal));
+          }
+          const invested = v.start + (v.monthly * 12 * yrs);
+          const gain = bal - invested;
+          return {
+            metrics: [
+              { label: 'Projected Value', value: fmtCur(bal, cur), tone: 'good' },
+              { label: 'Total Invested', value: fmtCur(invested, cur), tone: 'neutral' },
+              { label: 'Wealth Gain', value: fmtCur(gain, cur), tone: 'good' },
+              { label: 'Growth Multiple', value: (invested > 0 ? (bal / invested).toFixed(2) : 0) + 'x', tone: 'good' }
+            ],
+            chart: {
+              type: 'line',
+              labels,
+              datasets: [{ label: 'Equity Curve', data, borderColor: '#39FF14' }]
+            },
+            auditSummary: `Compounded to ${fmtCur(bal, cur)} over ${yrs} yrs at ${v.cagr}% CAGR.`
+          };
+        }
+      },
+      {
+        id: 'kelly-criterion',
+        mode: 'trader',
+        name: 'Kelly Criterion & Expectancy',
+        desc: 'Optimize bet sizing based on historical win rate and average win/loss.',
+        icon: 'cpu',
+        fields: [
+          { key: 'winRate', label: 'Win Rate (%)', val: 52 },
+          { key: 'avgWin', label: 'Average Win ($/₹)', val: 12000 },
+          { key: 'avgLoss', label: 'Average Loss ($/₹)', val: 6500 },
+          { key: 'capital', label: 'Account Size', val: 500000 }
+        ],
+        compute: (v, cur) => {
+          const p = v.winRate / 100;
+          const q = 1 - p;
+          const b = v.avgLoss > 0 ? (v.avgWin / v.avgLoss) : 0;
+          const kelly = b > 0 ? ((b * p - q) / b) * 100 : 0;
+          const halfKelly = Math.max(0, kelly / 2);
+          const expectancy = (p * v.avgWin) - (q * v.avgLoss);
+          return {
+            metrics: [
+              { label: 'Full Kelly %', value: kelly.toFixed(2) + '%', tone: kelly > 0 ? 'good' : 'bad' },
+              { label: 'Safe Half-Kelly %', value: halfKelly.toFixed(2) + '%', tone: 'good' },
+              { label: 'Expectancy / Trade', value: fmtCur(expectancy, cur), tone: expectancy > 0 ? 'good' : 'bad' },
+              { label: 'Half-Kelly Size', value: fmtCur(v.capital * (halfKelly / 100), cur), tone: 'neutral' }
+            ],
+            chart: {
+              type: 'bar',
+              labels: ['Avg Win', 'Avg Loss', 'Expectancy'],
+              data: [v.avgWin, v.avgLoss, expectancy]
+            },
+            auditSummary: `Win rate ${v.winRate}%, Kelly ${kelly.toFixed(1)}%, Expectancy ${fmtCur(expectancy, cur)}.`
+          };
+        }
+      },
+      {
+        id: 'margin-leverage',
+        mode: 'trader',
+        name: 'Margin & Leverage Risk',
+        desc: 'Simulate buying power, liquidation threshold, and ROE sensitivity.',
+        icon: 'zap',
+        fields: [
+          { key: 'margin', label: 'Collateral Margin', val: 100000 },
+          { key: 'lev', label: 'Leverage (x)', val: 5 },
+          { key: 'entry', label: 'Asset Entry Price', val: 1000 },
+          { key: 'movePct', label: 'Price Move (%)', val: 4 }
+        ],
+        compute: (v, cur) => {
+          const buyingPower = v.margin * v.lev;
+          const liqDrop = v.lev > 0 ? (100 / v.lev) : 100;
+          const liqPrice = v.entry * (1 - liqDrop / 100);
+          const roe = v.movePct * v.lev;
+          const pnl = v.margin * (roe / 100);
+          return {
+            metrics: [
+              { label: 'Buying Power', value: fmtCur(buyingPower, cur), tone: 'neutral' },
+              { label: 'Est. Liquidation', value: fmtCur(Math.max(0, liqPrice), cur), tone: v.lev > 10 ? 'bad' : 'warn' },
+              { label: 'ROE on Move', value: roe.toFixed(1) + '%', tone: roe >= 0 ? 'good' : 'bad' },
+              { label: 'Leveraged P&L', value: fmtCur(pnl, cur), tone: pnl >= 0 ? 'good' : 'bad' }
+            ],
+            chart: {
+              type: 'bar',
+              labels: ['Collateral', 'Buying Power', 'Leveraged P&L'],
+              data: [v.margin, buyingPower, pnl]
+            },
+            auditSummary: `${v.lev}x leverage on ${fmtCur(v.margin, cur)}; liquidation at ${liqDrop.toFixed(1)}% drop.`
+          };
+        }
+      },
+      {
+        id: 'stock-valuation',
+        mode: 'trader',
+        name: 'Stock Intrinsic Valuation',
+        desc: 'Estimate fair share price from EPS, growth rate, and target P/E multiple.',
+        icon: 'gem',
+        fields: [
+          { key: 'price', label: 'Current Share Price', val: 1450 },
+          { key: 'eps', label: 'Current EPS', val: 58 },
+          { key: 'growth', label: '5Y EPS Growth (%)', val: 15 },
+          { key: 'pe', label: 'Fair Exit P/E', val: 22 }
+        ],
+        compute: (v, cur) => {
+          const futureEps = v.eps * Math.pow(1 + v.growth / 100, 5);
+          const futurePrice = futureEps * v.pe;
+          const fairNow = futurePrice / Math.pow(1.12, 5);
+          const upside = v.price > 0 ? ((fairNow - v.price) / v.price) * 100 : 0;
+          return {
+            metrics: [
+              { label: 'Fair Value Today', value: fmtCur(fairNow, cur), tone: fairNow >= v.price ? 'good' : 'warn' },
+              { label: '5Y Target Price', value: fmtCur(futurePrice, cur), tone: 'good' },
+              { label: 'Margin of Safety', value: upside.toFixed(1) + '%', tone: upside >= 15 ? 'good' : 'warn' },
+              { label: 'Current P/E', value: (v.eps > 0 ? (v.price / v.eps).toFixed(1) : 0) + 'x', tone: 'neutral' }
+            ],
+            chart: {
+              type: 'bar',
+              labels: ['Current Price', 'Fair Value', '5Y Target'],
+              data: [v.price, fairNow, futurePrice]
+            },
+            auditSummary: `Stock price ${fmtCur(v.price, cur)} vs fair value ${fmtCur(fairNow, cur)} (${upside.toFixed(1)}% MoS).`
+          };
+        }
+      }
+    ];
+
+    // ==================== STATE MANAGEMENT ====================
+    const STORAGE_KEY = 'nidi_app_state_v1';
+    const FB_CONFIG_KEY = 'nidi_firebase_config_v1';
+
+    let state = {
+      user: null,
+      workspaces: [
+        {
+          id: 'ws-1',
+          name: 'Apex Tech Operations',
+          company: 'Apex Technologies',
+          currency: '₹',
+          mode: 'casual',
+          updatedAt: 'Today',
+          savedCalcs: [
+            { id: 'c1', calcId: 'profit-margin', title: 'Q4 SaaS Margin', summary: 'Gross margin 35.0%, net profit ₹18,860.', timestamp: 'Today 10:15' },
+            { id: 'c2', calcId: 'cash-runway', title: 'Operating Runway', summary: 'Cash ₹1,800,000, monthly burn ₹150,000, runway 12.0 months.', timestamp: 'Yesterday' }
+          ],
+          notes: [
+            { id: 'n1', title: 'Q4 Audit Checklist', tag: 'Audit', body: '1. Reconcile GST input credits.\n2. Verify vendor invoices above ₹50,000.\n3. Review cash runway buffer before hiring.', updatedAt: 'Today' }
+          ],
+          meetings: [
+            { id: 'm1', title: 'Quarterly Financial Audit Sync', date: '2026-12-13', time: '15:00', remindMin: 15, notified: false },
+            { id: 'm2', title: 'Tax & Compliance Filing Review', date: '2026-12-18', time: '11:00', remindMin: 60, notified: false }
+          ]
+        },
+        {
+          id: 'ws-2',
+          name: 'Alpha Equity Desk',
+          company: 'Alpha Capital',
+          currency: '$',
+          mode: 'trader',
+          updatedAt: 'Today',
+          savedCalcs: [
+            { id: 'c3', calcId: 'position-size', title: 'NVDA Swing Setup', summary: 'Trader Risk 1.5% ($7,500), R:R 1:3.00, Qty 625.', timestamp: 'Today 09:40' }
+          ],
+          notes: [
+            { id: 'n2', title: 'Risk Rules 2026', tag: 'Trading', body: 'Never risk more than 1.5% per trade.\nMinimum Risk:Reward 1:2.\nHalve position size ahead of earnings.', updatedAt: 'Today' }
+          ],
+          meetings: [
+            { id: 'm3', title: 'Pre-Market Desk Briefing', date: '2026-12-14', time: '08:45', remindMin: 15, notified: false }
+          ]
+        }
+      ],
+      activeWorkspaceId: null,
+      activeTab: 'calculators',
+      activeCalcId: 'profit-margin',
+      wsFilter: 'all',
+      aureusConnected: false,
+      firebaseConnected: false,
+      activeNoteId: null,
+      calMonth: 11, // Dec (0-indexed)
+      calYear: 2026,
+      createMode: 'casual'
+    };
+
+    let chartInstance = null;
+    let fbDb = null;
+    let fbAuth = null;
+
+    // ==================== PERSISTENCE & FIREBASE ====================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.workspaces)) {
+            state.workspaces = parsed.workspaces;
+            state.aureusConnected = !!parsed.aureusConnected;
+            state.user = parsed.user || null;
+          }
+        }
+      } catch (e) {}
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          workspaces: state.workspaces,
+          aureusConnected: state.aureusConnected,
+          user: state.user
+        }));
+      } catch (e) {}
+      syncToFirestore();
+    }
+
+    function initFirebaseFromStorage() {
+      try {
+        const rawCfg = localStorage.getItem(FB_CONFIG_KEY);
+        if (!rawCfg) return;
+        const cfg = JSON.parse(rawCfg);
+        if (!cfg || !cfg.apiKey || !cfg.projectId) return;
+        if (!firebase.apps.length) {
+          firebase.initializeApp(cfg);
+        }
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+        state.firebaseConnected = true;
+        document.getElementById('firebase-status-text').textContent = `Firebase Connected (${cfg.projectId})`;
+        fbAuth.onAuthStateChanged(async (user) => {
+          if (user) {
+            state.user = { uid: user.uid, name: user.displayName || 'Google User', email: user.email };
+            updateAuthUI();
+            await loadFromFirestore(user.uid);
+          }
+        });
+      } catch (e) {
+        console.warn('Firebase init skipped:', e.message);
+      }
+    }
+
+    async function syncToFirestore() {
+      if (!fbDb || !state.user || !state.user.uid || state.user.isDemo) return;
+      try {
+        await fbDb.collection('nidi_users').doc(state.user.uid).set({
+          workspaces: state.workspaces,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch (e) {}
+    }
+
+    async function loadFromFirestore(uid) {
+      if (!fbDb) return;
+      try {
+        const doc = await fbDb.collection('nidi_users').doc(uid).get();
+        if (doc.exists && Array.isArray(doc.data().workspaces)) {
+          state.workspaces = doc.data().workspaces;
+          saveState();
+          renderHome();
+          showToast('Synced workspaces from Firebase Cloud.', 'success');
+        }
+      } catch (e) {}
+    }
+
+    // ==================== HELPERS ====================
+    function fmtCur(num, cur = '₹') {
+      if (!isFinite(num)) return '—';
+      const sign = num < 0 ? '-' : '';
+      return sign + cur + Math.abs(Math.round(num)).toLocaleString();
+    }
+
+    function getActiveWorkspace() {
+      return state.workspaces.find(w => w.id === state.activeWorkspaceId) || null;
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = type === 'success' ? 'bg-emerald-600 text-white' :
+                     type === 'warn' ? 'bg-amber-500 text-slate-950' :
+                     'bg-slate-900 text-white border border-slate-700';
+      el.className = `px-4 py-3 rounded-xl shadow-xl text-xs font-semibold flex items-center gap-2 ${colors}`;
+      el.innerHTML = `<span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    function applyThemeMode(mode) {
+      const isTrader = mode === 'trader';
+      document.body.classList.toggle('trader-mode', isTrader);
+      const badge = document.getElementById('header-mode-badge');
+      if (isTrader) {
+        badge.textContent = 'TRADER';
+        badge.className = 'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-lime-500/20 text-lime-300 border border-lime-400/40';
+      } else {
+        badge.textContent = 'CASUAL';
+        badge.className = 'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+      }
+    }
+
+    // ==================== RENDER: HOME ====================
+    function renderHome() {
+      document.getElementById('view-home').classList.remove('hidden');
+      document.getElementById('view-workspace').classList.add('hidden');
+      applyThemeMode('casual');
+
+      const totalCalcs = state.workspaces.reduce((a, w) => a + (w.savedCalcs?.length || 0), 0);
+      const totalNotes = state.workspaces.reduce((a, w) => a + (w.notes?.length || 0), 0);
+      const totalMtgs = state.workspaces.reduce((a, w) => a + (w.meetings?.length || 0), 0);
+
+      document.getElementById('stat-workspaces').textContent = state.workspaces.length;
+      document.getElementById('stat-calcs').textContent = totalCalcs;
+      document.getElementById('stat-notes').textContent = totalNotes;
+      document.getElementById('stat-meetings').textContent = totalMtgs;
+
+      const grid = document.getElementById('workspaces-grid');
+      const filtered = state.workspaces.filter(w => state.wsFilter === 'all' || w.mode === state.wsFilter);
+
+      let html = filtered.map(ws => {
+        const isTrader = ws.mode === 'trader';
+        const pillCls = isTrader
+          ? 'bg-slate-900 text-lime-400 border border-lime-400/50'
+          : 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30';
+        const cardBorder = isTrader ? 'border-lime-500/30 bg-slate-950 text-white' : '';
+        return `
+          <div data-open-ws="${ws.id}" class="nidi-card rounded-2xl p-5 cursor-pointer flex flex-col justify-between gap-4 hover:shadow-lg ${cardBorder}">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full ${pillCls}">
+                  ${isTrader ? '⚡ Trader Mode' : '💼 Casual Finance'}
+                </span>
+                <button data-delete-ws="${ws.id}" class="p-1.5 rounded-lg opacity-60 hover:opacity-100 hover:text-rose-500" title="Delete Workspace">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <h3 class="text-lg font-extrabold mt-3 tracking-tight">${escapeHtml(ws.name)}</h3>
+              <p class="text-xs mt-0.5 ${isTrader ? 'text-slate-400' : 'text-slate-500'}">${escapeHtml(ws.company)} • Currency: ${escapeHtml(ws.currency)}</p>
+            </div>
+            <div class="pt-3 border-t ${isTrader ? 'border-slate-800' : 'border-slate-200'} flex items-center justify-between text-xs">
+              <div class="flex items-center gap-3">
+                <span><strong>${ws.savedCalcs?.length || 0}</strong> calcs</span>
+                <span><strong>${ws.notes?.length || 0}</strong> notes</span>
+                <span><strong>${ws.meetings?.length || 0}</strong> mtgs</span>
+              </div>
+              <span class="font-bold flex items-center gap-1 ${isTrader ? 'text-lime-400' : 'text-emerald-600'}">
+                Open <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // ALWAYS PUT CREATE NEW WORKSPACE BUTTON IN THE LAST BOX
+      html += `
+        <button id="btn-create-ws-box" class="rounded-2xl p-6 border-2 border-dashed border-emerald-500/50 bg-emerald-500/5 hover:bg-emerald-500/10 transition flex flex-col items-center justify-center text-center min-h-[190px] group cursor-pointer">
+          <div class="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-md group-hover:scale-105 transition">
+            <i data-lucide="plus" class="w-6 h-6"></i>
+          </div>
+          <span class="text-base font-bold mt-3 text-emerald-700">Create New Workspace</span>
+          <span class="text-xs text-slate-500 mt-1">Choose Casual Finance or Neon Trader Mode</span>
+        </button>
+      `;
+
+      grid.innerHTML = html;
+      lucide.createIcons();
+
+      // Bind workspace card clicks
+      grid.querySelectorAll('[data-open-ws]').forEach(el => {
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('[data-delete-ws]')) return;
+          openWorkspace(el.dataset.openWs);
+        });
+      });
+
+      grid.querySelectorAll('[data-delete-ws]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.deleteWs;
+          state.workspaces = state.workspaces.filter(w => w.id !== id);
+          saveState();
+          renderHome();
+          showToast('Workspace removed.');
+        });
+      });
+
+      document.getElementById('btn-create-ws-box').addEventListener('click', () => {
+        document.getElementById('modal-create-ws').classList.remove('hidden');
+      });
+    }
+
+    // ==================== RENDER: WORKSPACE ====================
+    function openWorkspace(wsId, targetCalcId = null) {
+      state.activeWorkspaceId = wsId;
+      const ws = getActiveWorkspace();
+      if (!ws) return;
+
+      document.getElementById('view-home').classList.add('hidden');
+      document.getElementById('view-workspace').classList.remove('hidden');
+
+      applyThemeMode(ws.mode);
+      document.getElementById('ws-active-title').textContent = ws.name;
+      document.getElementById('ws-active-meta').textContent = `${ws.company} • Currency: ${ws.currency}`;
+
+      const pill = document.getElementById('ws-active-mode-pill');
+      if (ws.mode === 'trader') {
+        pill.textContent = '⚡ TRADER MODE';
+        pill.className = 'text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-lime-400/15 text-lime-400 border border-lime-400/40';
+        document.getElementById('btn-switch-trader').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-lime-400 text-slate-950 flex items-center gap-1.5 neon-glow';
+        document.getElementById('btn-switch-casual').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1.5';
+      } else {
+        pill.textContent = '💼 CASUAL FINANCE';
+        pill.className = 'text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 border border-emerald-500/30';
+        document.getElementById('btn-switch-casual').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center gap-1.5';
+        document.getElementById('btn-switch-trader').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 flex items-center gap-1.5';
+      }
+
+      if (targetCalcId) {
+        state.activeCalcId = targetCalcId;
+        state.activeTab = 'calculators';
+      } else {
+        const modeCalcs = CALCULATORS.filter(c => c.mode === ws.mode);
+        if (!modeCalcs.some(c => c.id === state.activeCalcId)) {
+          state.activeCalcId = modeCalcs[0].id;
+        }
+      }
+
+      switchWorkspaceTab(state.activeTab);
+      renderCalculatorList();
+      renderActiveCalculator();
+      renderSavedCalcs();
+      renderNotes();
+      renderCalendar();
+      renderMeetings();
+      runCompanyAudit();
+      lucide.createIcons();
+    }
+
+    function switchWorkspaceTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.ws-tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+
+      document.querySelectorAll('.ws-tab-btn').forEach(b => {
+        const active = b.dataset.tab === tabName;
+        if (active) {
+          b.style.backgroundColor = 'var(--accent-emerald)';
+          b.style.color = document.body.classList.contains('trader-mode') ? '#041008' : '#FFFFFF';
+        } else {
+          b.style.backgroundColor = 'transparent';
+          b.style.color = 'var(--text-muted)';
+        }
+      });
+    }
+
+    // ==================== CALCULATORS ====================
+    function renderCalculatorList() {
+      const ws = getActiveWorkspace();
+      const list = CALCULATORS.filter(c => c.mode === ws.mode);
+      document.getElementById('calc-list-heading').textContent = ws.mode === 'trader' ? 'Trader Terminals' : 'Business Calculators';
+      document.getElementById('calc-count-badge').textContent = list.length;
+
+      const container = document.getElementById('calculator-list');
+      container.innerHTML = list.map(c => {
+        const active = c.id === state.activeCalcId;
+        return `
+          <button data-select-calc="${c.id}" class="w-full text-left p-3 rounded-xl border transition flex items-start gap-3 ${active ? 'border-emerald-500' : ''}"
+            style="border-color: ${active ? 'var(--accent-emerald)' : 'var(--border-color)'}; background-color: ${active ? 'var(--accent-soft)' : 'transparent'};">
+            <div class="p-2 rounded-lg shrink-0" style="background-color: var(--bg-app);">
+              <i data-lucide="${c.icon}" class="w-4 h-4" style="color: var(--accent-emerald);"></i>
+            </div>
+            <div>
+              <p class="text-xs font-bold">${c.name}</p>
+              <p class="text-[11px] mt-0.5 line-clamp-1" style="color: var(--text-muted);">${c.desc}</p>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-select-calc]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeCalcId = btn.dataset.selectCalc;
+          renderCalculatorList();
+          renderActiveCalculator();
+          lucide.createIcons();
+        });
+      });
+    }
+
+    function renderActiveCalculator() {
+      const ws = getActiveWorkspace();
+      const calc = CALCULATORS.find(c => c.id === state.activeCalcId) || CALCULATORS[0];
+      document.getElementById('active-calc-mode-tag').textContent = calc.mode === 'trader' ? '⚡ TRADER TERMINAL' : '💼 CASUAL FINANCE';
+      document.getElementById('active-calc-title').textContent = calc.name;
+      document.getElementById('active-calc-desc').textContent = calc.desc;
+
+      const inputsEl = document.getElementById('calc-inputs-container');
+      inputsEl.innerHTML = calc.fields.map(f => `
+        <div>
+          <label class="text-xs font-semibold block mb-1" style="color: var(--text-muted);">${f.label}</label>
+          <input type="number" step="any" data-calc-field="${f.key}" value="${f.val}" class="input-field font-mono-num" />
+        </div>
+      `).join('');
+
+      const recalc = () => {
+        const vals = {};
+        calc.fields.forEach(f => {
+          const inp = inputsEl.querySelector(`[data-calc-field="${f.key}"]`);
+          const num = parseFloat(inp.value);
+          vals[f.key] = isNaN(num) ? 0 : num;
+          f.val = vals[f.key];
+        });
+        const out = calc.compute(vals, ws.currency);
+        renderCalcResults(out);
+      };
+
+      inputsEl.querySelectorAll('input').forEach(inp => inp.addEventListener('input', recalc));
+      recalc();
+    }
+
+    function renderCalcResults(out) {
+      const resEl = document.getElementById('calc-results-container');
+      resEl.innerHTML = out.metrics.map(m => {
+        const toneColor = m.tone === 'good' ? 'var(--accent-emerald)' : m.tone === 'bad' ? '#EF4444' : m.tone === 'warn' ? '#F59E0B' : 'var(--text-main)';
+        return `
+          <div class="p-3.5 rounded-xl border" style="border-color: var(--border-color); background-color: var(--bg-app);">
+            <p class="text-[11px] font-medium" style="color: var(--text-muted);">${m.label}</p>
+            <p class="text-base sm:text-lg font-extrabold mt-1 font-mono-num" style="color: ${toneColor};">${m.value}</p>
+          </div>
+        `;
+      }).join('');
+
+      // Chart.js render
+      const ctx = document.getElementById('calc-chart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+
+      const isTrader = document.body.classList.contains('trader-mode');
+      const primaryColor = isTrader ? '#39FF14' : '#10B981';
+      const gridColor = isTrader ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.08)';
+      const textColor = isTrader ? '#94A3B8' : '#475569';
+
+      let chartConfig;
+      if (out.chart.type === 'doughnut') {
+        chartConfig = {
+          type: 'doughnut',
+          data: {
+            labels: out.chart.labels,
+            datasets: [{
+              data: out.chart.data,
+              backgroundColor: [primaryColor, '#0EA5E9', '#F59E0B', '#6366F1'],
+              borderWidth: 0
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: textColor } } } }
+        };
+      } else if (out.chart.type === 'line') {
+        chartConfig = {
+          type: 'line',
+          data: {
+            labels: out.chart.labels,
+            datasets: out.chart.datasets.map((ds, i) => ({
+              label: ds.label,
+              data: ds.data,
+              borderColor: ds.borderColor || (i === 0 ? primaryColor : '#EF4444'),
+              backgroundColor: 'transparent',
+              tension: 0.3,
+              borderWidth: 2.5
+            }))
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: textColor } } },
+            scales: {
+              x: { ticks: { color: textColor }, grid: { color: gridColor } },
+              y: { ticks: { color: textColor }, grid: { color: gridColor } }
+            }
+          }
+        };
+      } else {
+        chartConfig = {
+          type: 'bar',
+          data: {
+            labels: out.chart.labels,
+            datasets: [{
+              label: 'Value',
+              data: out.chart.data,
+              backgroundColor: primaryColor,
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: textColor }, grid: { color: gridColor } },
+              y: { ticks: { color: textColor }, grid: { color: gridColor } }
+            }
+          }
+        };
+      }
+      chartInstance = new Chart(ctx, chartConfig);
+    }
+
+    function renderSavedCalcs() {
+      const ws = getActiveWorkspace();
+      const list = ws.savedCalcs || [];
+      document.getElementById('saved-calc-count').textContent = list.length + ' saved';
+      const el = document.getElementById('saved-calcs-list');
+      if (!list.length) {
+        el.innerHTML = `<p class="text-xs py-4 text-center" style="color: var(--text-muted);">No saved calculations yet.</p>`;
+        return;
+      }
+      el.innerHTML = list.map(item => `
+        <div class="p-2.5 rounded-xl border text-xs flex items-start justify-between gap-2" style="border-color: var(--border-color); background-color: var(--bg-app);">
+          <div>
+            <p class="font-bold">${escapeHtml(item.title)}</p>
+            <p class="text-[11px] mt-0.5" style="color: var(--text-muted);">${escapeHtml(item.summary)}</p>
+          </div>
+          <button data-del-calc="${item.id}" class="text-rose-500 hover:opacity-75 p-1"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+      el.querySelectorAll('[data-del-calc]').forEach(b => {
+        b.addEventListener('click', () => {
+          ws.savedCalcs = ws.savedCalcs.filter(c => c.id !== b.dataset.delCalc);
+          saveState();
+          renderSavedCalcs();
+          runCompanyAudit();
+        });
+      });
+    }
+
+    // ==================== AI AUDITOR ====================
+    function runCompanyAudit() {
+      const ws = getActiveWorkspace();
+      if (!ws) return;
+      const calcs = ws.savedCalcs || [];
+      const notes = ws.notes || [];
+      let score = 78;
+      const findings = [];
+
+      if (calcs.length === 0) {
+        score = 55;
+        findings.push({ level: 'warn', title: 'No Financial Models Saved', detail: 'Save at least one margin, runway, or position-size calculation so the AI Auditor can verify capital health.' });
+      } else {
+        findings.push({ level: 'good', title: `${calcs.length} Financial Record(s) Verified`, detail: `Workspace "${ws.name}" has active quantitative snapshots logged for audit.` });
+      }
+
+      calcs.forEach(c => {
+        if (/burn|runway/i.test(c.summary) && /runway [0-5]\./i.test(c.summary)) {
+          score -= 18;
+          findings.push({ level: 'bad', title: 'Low Cash Runway Alert', detail: `Detected runway under 6 months in "${c.title}". Recommend cutting non-core burn or raising bridge capital.` });
+        }
+        if (/R:R 1:1\./i.test(c.summary)) {
+          score -= 10;
+          findings.push({ level: 'warn', title: 'Sub-Optimal Risk/Reward', detail: `"${c.title}" shows R:R below 1:2.0. Tighten stop-loss or target higher-probability setups.` });
+        }
+      });
+
+      if (notes.length > 0) {
+        score += 7;
+        findings.push({ level: 'good', title: 'Audit Trail & Documentation Active', detail: `${notes.length} workspace note(s) available for compliance & board review.` });
+      } else {
+        findings.push({ level: 'warn', title: 'Missing Governance Notes', detail: 'Add meeting or tax compliance notes to strengthen your audit trail.' });
+      }
+
+      if (state.aureusConnected) {
+        score += 5;
+        findings.push({ level: 'good', title: 'Aureus External Link Active', detail: 'Connected to aureus-teal.vercel.app for cross-platform financial verification.' });
+      }
+
+      score = Math.max(20, Math.min(98, score));
+      const flags = findings.filter(f => f.level !== 'good').length;
+
+      document.getElementById('audit-score-val').textContent = score;
+      document.getElementById('audit-count-items').textContent = calcs.length + notes.length;
+      document.getElementById('audit-count-flags').textContent = flags;
+      document.getElementById('audit-verdict-text').textContent =
+        score >= 80 ? 'Strong financial posture. Controls, margins, and documentation look healthy.' :
+        score >= 60 ? 'Moderate health. Address the highlighted risk flags to improve audit readiness.' :
+        'Attention required. Critical financial data or runway buffers need immediate action.';
+
+      document.getElementById('audit-findings-list').innerHTML = findings.map(f => {
+        const badge = f.level === 'good' ? 'bg-emerald-500/15 text-emerald-500' : f.level === 'bad' ? 'bg-rose-500/15 text-rose-500' : 'bg-amber-500/15 text-amber-500';
+        const label = f.level === 'good' ? 'PASS' : f.level === 'bad' ? 'CRITICAL' : 'REVIEW';
+        return `
+          <div class="p-3.5 rounded-xl border flex items-start gap-3" style="border-color: var(--border-color); background-color: var(--bg-app);">
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded ${badge} shrink-0 mt-0.5">${label}</span>
+            <div>
+              <p class="text-xs font-bold">${escapeHtml(f.title)}</p>
+              <p class="text-xs mt-0.5" style="color: var(--text-muted);">${escapeHtml(f.detail)}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function handleAuditChat() {
+      const inp = document.getElementById('audit-chat-input');
+      const q = inp.value.trim();
+      if (!q) return;
+      const ws = getActiveWorkspace();
+      const log = document.getElementById('audit-chat-log');
+      log.innerHTML += `<div class="text-xs"><span class="font-bold">You:</span> ${escapeHtml(q)}</div>`;
+
+      const score = document.getElementById('audit-score-val').textContent;
+      const calcsSummary = (ws.savedCalcs || []).map(c => `${c.title} (${c.summary})`).join('; ') || 'no saved calculations yet';
+      let reply = `Based on ${ws.name} (Audit Score: ${score}/100, Mode: ${ws.mode.toUpperCase()}), I reviewed ${calcsSummary}. `;
+      if (/runway|cash|burn/i.test(q)) {
+        reply += `Ensure at least 9–12 months of cash runway and verify recurring overhead against monthly revenue.`;
+      } else if (/risk|trade|stock|kelly/i.test(q)) {
+        reply += `Keep single-trade risk under 1.5%–2% of equity and enforce a minimum 1:2 Risk:Reward ratio.`;
+      } else if (/tax|gst|audit|compliance/i.test(q)) {
+        reply += `Cross-check your GST/VAT invoices and keep all vendor receipts logged in Workspace Notes.`;
+      } else {
+        reply += `Your workspace has ${ws.notes.length} note(s) and ${ws.meetings.length} scheduled meeting(s). Save new calculator snapshots anytime to refresh this audit.`;
+      }
+
+      log.innerHTML += `<div class="text-xs leading-relaxed"><span class="font-bold" style="color: var(--accent-emerald);">NIDI Auditor:</span> ${escapeHtml(reply)}</div>`;
+      log.scrollTop = log.scrollHeight;
+      inp.value = '';
+    }
+
+    // ==================== NOTES ====================
+    function renderNotes() {
+      const ws = getActiveWorkspace();
+      const notes = ws.notes || [];
+      if (!state.activeNoteId && notes.length) state.activeNoteId = notes[0].id;
+      const listEl = document.getElementById('notes-list');
+
+      if (!notes.length) {
+        listEl.innerHTML = `<p class="text-xs py-6 text-center" style="color: var(--text-muted);">No notes yet. Click "New Note".</p>`;
+        document.getElementById('note-title-input').value = '';
+        document.getElementById('note-tag-input').value = '';
+        document.getElementById('note-body-input').value = '';
+        return;
+      }
+
+      listEl.innerHTML = notes.map(n => {
+        const active = n.id === state.activeNoteId;
+        return `
+          <button data-note-id="${n.id}" class="w-full text-left p-3 rounded-xl border transition"
+            style="border-color: ${active ? 'var(--accent-emerald)' : 'var(--border-color)'}; background-color: ${active ? 'var(--accent-soft)' : 'transparent'};">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs font-bold truncate">${escapeHtml(n.title || 'Untitled Note')}</p>
+              ${n.tag ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-500/15">${escapeHtml(n.tag)}</span>` : ''}
+            </div>
+            <p class="text-[11px] mt-1 line-clamp-1" style="color: var(--text-muted);">${escapeHtml(n.body)}</p>
+          </button>
+        `;
+      }).join('');
+
+      const activeNote = notes.find(n => n.id === state.activeNoteId) || notes[0];
+      state.activeNoteId = activeNote.id;
+      document.getElementById('note-title-input').value = activeNote.title;
+      document.getElementById('note-tag-input').value = activeNote.tag || '';
+      document.getElementById('note-body-input').value = activeNote.body;
+
+      listEl.querySelectorAll('[data-note-id]').forEach(b => {
+        b.addEventListener('click', () => {
+          state.activeNoteId = b.dataset.noteId;
+          renderNotes();
+        });
+      });
+    }
+
+    // ==================== CALENDAR & NOTIFICATIONS ====================
+    function renderCalendar() {
+      const ws = getActiveWorkspace();
+      const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      document.getElementById('cal-month-label').textContent = `${monthNames[state.calMonth]} ${state.calYear}`;
+
+      const firstDay = new Date(state.calYear, state.calMonth, 1).getDay();
+      const daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+      const grid = document.getElementById('calendar-grid');
+
+      let html = '';
+      for (let i = 0; i < firstDay; i++) {
+        html += `<div class="h-14 rounded-lg opacity-25"></div>`;
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayMtgs = (ws.meetings || []).filter(m => m.date === iso);
+        html += `
+          <button data-pick-date="${iso}" class="h-14 p-1.5 rounded-xl border text-left flex flex-col justify-between hover:border-emerald-500 transition"
+            style="border-color: var(--border-color); background-color: var(--bg-app);">
+            <span class="text-xs font-bold">${d}</span>
+            ${dayMtgs.length ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded truncate" style="background: var(--accent-soft); color: var(--accent-emerald);">${dayMtgs.length} mtg</span>` : ''}
+          </button>
+        `;
+      }
+      grid.innerHTML = html;
+      grid.querySelectorAll('[data-pick-date]').forEach(b => {
+        b.addEventListener('click', () => {
+          document.getElementById('mtg-date').value = b.dataset.pickDate;
+          document.getElementById('mtg-title').focus();
+        });
+      });
+    }
+
+    function renderMeetings() {
+      const ws = getActiveWorkspace();
+      const mtgs = ws.meetings || [];
+      const el = document.getElementById('meetings-list');
+      const totalAll = state.workspaces.reduce((a, w) => a + (w.meetings?.length || 0), 0);
+      const badge = document.getElementById('notif-badge');
+      if (totalAll > 0) {
+        badge.textContent = totalAll;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      if (!mtgs.length) {
+        el.innerHTML = `<p class="text-xs py-4 text-center" style="color: var(--text-muted);">No meetings scheduled.</p>`;
+        return;
+      }
+      el.innerHTML = mtgs.map(m => `
+        <div class="p-3 rounded-xl border flex items-center justify-between gap-2 text-xs" style="border-color: var(--border-color); background-color: var(--bg-app);">
+          <div>
+            <p class="font-bold">${escapeHtml(m.title)}</p>
+            <p class="text-[11px]" style="color: var(--text-muted);">${m.date} at ${m.time} • Alert ${m.remindMin}m before</p>
+          </div>
+          <button data-del-mtg="${m.id}" class="text-rose-500 p-1 hover:opacity-75"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+
+      el.querySelectorAll('[data-del-mtg]').forEach(b => {
+        b.addEventListener('click', () => {
+          ws.meetings = ws.meetings.filter(m => m.id !== b.dataset.delMtg);
+          saveState();
+          renderMeetings();
+          renderCalendar();
+        });
+      });
+    }
+
+    function triggerMeetingNotification(title, body) {
+      showToast(`🔔 Meeting Alert: ${title} — ${body}`, 'success');
+      try {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification('NIDI Meeting Reminder', { body: `${title} (${body})` });
+        }
+      } catch (e) {}
+    }
+
+    // ==================== AUTH UI ====================
+    function updateAuthUI() {
+      const label = document.getElementById('auth-btn-label');
+      if (state.user) {
+        label.textContent = state.user.name.split(' ')[0];
+      } else {
+        label.textContent = 'Google Sign In';
+      }
+    }
+
+    // ==================== EVENT WIRING ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      initFirebaseFromStorage();
+      updateAuthUI();
+      renderHome();
+
+      // Top Search Bar for Business Calculators
+      const searchInp = document.getElementById('calc-search-input');
+      const searchDrop = document.getElementById('calc-search-dropdown');
+      const searchClear = document.getElementById('calc-search-clear');
+
+      const renderSearch = () => {
+        const q = searchInp.value.trim().toLowerCase();
+        searchClear.classList.toggle('hidden', !q);
+        if (!q) {
+          searchDrop.classList.add('hidden');
+          return;
+        }
+        const matches = CALCULATORS.filter(c => c.name.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q) || c.mode.includes(q));
+        if (!matches.length) {
+          searchDrop.innerHTML = `<div class="p-3 text-xs text-slate-400">No calculators matched "${escapeHtml(q)}"</div>`;
+        } else {
+          searchDrop.innerHTML = matches.map(c => `
+            <button data-jump-calc="${c.id}" data-jump-mode="${c.mode}" class="w-full text-left px-3.5 py-2.5 hover:bg-slate-800 flex items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-bold">${c.name}</p>
+                <p class="text-[11px] text-slate-400">${c.desc}</p>
+              </div>
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded ${c.mode === 'trader' ? 'bg-lime-400/20 text-lime-300' : 'bg-emerald-500/20 text-emerald-300'}">${c.mode}</span>
+            </button>
+          `).join('');
+        }
+        searchDrop.classList.remove('hidden');
+        searchDrop.querySelectorAll('[data-jump-calc]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const calcId = btn.dataset.jumpCalc;
+            const mode = btn.dataset.jumpMode;
+            let ws = getActiveWorkspace() || state.workspaces.find(w => w.mode === mode) || state.workspaces[0];
+            if (ws) {
+              ws.mode = mode;
+              saveState();
+              openWorkspace(ws.id, calcId);
+            }
+            searchDrop.classList.add('hidden');
+            searchInp.value = '';
+            searchClear.classList.add('hidden');
+          });
+        });
+      };
+
+      searchInp.addEventListener('input', renderSearch);
+      searchClear.addEventListener('click', () => { searchInp.value = ''; renderSearch(); });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#calc-search-input') && !e.target.closest('#calc-search-dropdown')) {
+          searchDrop.classList.add('hidden');
+        }
+      });
+
+      // Home & Back Navigation
+      document.getElementById('btn-go-home').addEventListener('click', renderHome);
+      document.getElementById('btn-back-workspaces').addEventListener('click', renderHome);
+
+      // Workspace Filters
+      document.querySelectorAll('.ws-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.wsFilter = btn.dataset.wsFilter;
+          renderHome();
+        });
+      });
+
+      // Create Workspace Modal Mode Toggle (Casual vs Trader)
+      const setCreateMode = (m) => {
+        state.createMode = m;
+        const cBtn = document.getElementById('create-mode-casual');
+        const tBtn = document.getElementById('create-mode-trader');
+        if (m === 'casual') {
+          cBtn.className = 'p-3 rounded-xl border-2 text-left transition border-emerald-500 bg-emerald-500/10';
+          tBtn.className = 'p-3 rounded-xl border-2 text-left transition border-slate-700 bg-slate-900 text-slate-200 opacity-75';
+        } else {
+          tBtn.className = 'p-3 rounded-xl border-2 text-left transition border-lime-400 bg-slate-900 text-white neon-glow';
+          cBtn.className = 'p-3 rounded-xl border-2 text-left transition border-slate-300 opacity-70';
+        }
+      };
+      document.getElementById('create-mode-casual').addEventListener('click', () => setCreateMode('casual'));
+      document.getElementById('create-mode-trader').addEventListener('click', () => setCreateMode('trader'));
+
+      document.getElementById('btn-confirm-create-ws').addEventListener('click', () => {
+        const name = document.getElementById('new-ws-name').value.trim() || 'Untitled Workspace';
+        const company = document.getElementById('new-ws-company').value.trim() || 'Personal Entity';
+        const currency = document.getElementById('new-ws-currency').value;
+        const ws = {
+          id: 'ws-' + Date.now(),
+          name,
+          company,
+          currency,
+          mode: state.createMode,
+          updatedAt: 'Just now',
+          savedCalcs: [],
+          notes: [],
+          meetings: []
+        };
+        state.workspaces.push(ws);
+        saveState();
+        document.getElementById('modal-create-ws').classList.add('hidden');
+        document.getElementById('new-ws-name').value = '';
+        openWorkspace(ws.id);
+        showToast(`Created "${name}" in ${state.createMode.toUpperCase()} mode.`, 'success');
+      });
+
+      // Switch Casual <-> Trader inside active workspace
+      document.getElementById('btn-switch-casual').addEventListener('click', () => {
+        const ws = getActiveWorkspace();
+        if (!ws) return;
+        ws.mode = 'casual';
+        saveState();
+        openWorkspace(ws.id);
+      });
+      document.getElementById('btn-switch-trader').addEventListener('click', () => {
+        const ws = getActiveWorkspace();
+        if (!ws) return;
+        ws.mode = 'trader';
+        saveState();
+        openWorkspace(ws.id);
+      });
+
+      // Workspace Tabs
+      document.querySelectorAll('.ws-tab-btn').forEach(b => {
+        b.addEventListener('click', () => switchWorkspaceTab(b.dataset.tab));
+      });
+
+      // Save Calculation & Send to AI Audit
+      document.getElementById('btn-save-calc').addEventListener('click', () => {
+        const ws = getActiveWorkspace();
+        const calc = CALCULATORS.find(c => c.id === state.activeCalcId);
+        const vals = {};
+        calc.fields.forEach(f => vals[f.key] = f.val);
+        const out = calc.compute(vals, ws.currency);
+        ws.savedCalcs.unshift({
+          id: 'c-' + Date.now(),
+          calcId: calc.id,
+          title: calc.name,
+          summary: out.auditSummary,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
+        saveState();
+        renderSavedCalcs();
+        runCompanyAudit();
+        showToast('Saved calculation to workspace.', 'success');
+      });
+
+      document.getElementById('btn-audit-calc').addEventListener('click', () => {
+        switchWorkspaceTab('auditor');
+        runCompanyAudit();
+      });
+
+      // AI Auditor
+      document.getElementById('btn-run-audit').addEventListener('click', () => {
+        runCompanyAudit();
+        showToast('AI Company Audit refreshed.', 'success');
+      });
+      document.getElementById('btn-audit-send').addEventListener('click', handleAuditChat);
+      document.getElementById('audit-chat-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleAuditChat();
+      });
+
+      // Notes
+      document.getElementById('btn-new-note').addEventListener('click', () => {
+        const ws = getActiveWorkspace();
+        const n = { id: 'n-' + Date.now(), title: 'New Financial Note', tag: 'General', body: '', updatedAt: 'Just now' };
+        ws.notes.unshift(n);
+        state.activeNoteId = n.id;
+        saveState();
+        renderNotes();
+      });
+
+      document.getElementById('btn-save-note').addEventListener('click', () => {
+        const ws = getActiveWorkspace();
+        const note = ws.notes.find(n => n.id === state.activeNoteId);
+        if (!note) return;
+        note.title = document.getElementById('note-title-input').value.trim() || 'Untitled Note';
+        note.tag = document.getElementById('note-tag-input').value.trim();
+        note.body = document.getElementById('note-body-input').value;
+        note.updatedAt = 'Just now';
+        saveState();
+        renderNotes();
+        runCompanyAudit();
+        document.getElementById('note-saved-indicator').textContent = 'Saved!';
+        showToast('Note saved to workspace.', 'success');
+      });
+
+      document.getElementById('btn-delete-note').addEventListener('click', () => {
+        const ws = getActiveWorkspace();
+        ws.notes = ws.notes.filter(n => n.id !== state.activeNoteId);
+        state.activeNoteId = ws.notes[0]?.id || null;
+        saveState();
+        renderNotes();
+      });
+
+      // Calendar & Meeting Notifications
+      document.getElementById('btn-cal-prev').addEventListener('click', () => {
+        state.calMonth--;
+        if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+        renderCalendar();
+      });
+      document.getElementById('btn-cal-next').addEventListener('click', () => {
+        state.calMonth++;
+        if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+        renderCalendar();
+      });
+      document.getElementById('btn-add-meeting').addEventListener('click', () => {
+        const ws = getActiveWorkspace();
+        const title = document.getElementById('mtg-title').value.trim();
+        const date = document.getElementById('mtg-date').value;
+        const time = document.getElementById('mtg-time').value;
+        const remindMin = parseInt(document.getElementById('mtg-remind').value, 10) || 15;
+        if (!title || !date || !time) {
+          showToast('Please enter meeting title, date, and time.', 'warn');
+          return;
+        }
+        try {
+          if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission();
+          }
+        } catch (e) {}
+        ws.meetings.push({ id: 'm-' + Date.now(), title, date, time, remindMin, notified: false });
+        saveState();
+        renderMeetings();
+        renderCalendar();
+        document.getElementById('mtg-title').value = '';
+        showToast(`Meeting "${title}" scheduled with ${remindMin}m reminder.`, 'success');
+      });
+
+      document.getElementById('btn-test-notif').addEventListener('click', () => {
+        try {
+          if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission();
+          }
+        } catch (e) {}
+        triggerMeetingNotification('CFO Audit Sync', 'Starting in 15 minutes');
+      });
+
+      document.getElementById('btn-open-calendar-quick').addEventListener('click', () => {
+        if (!state.activeWorkspaceId && state.workspaces.length) {
+          openWorkspace(state.workspaces[0].id);
+        }
+        switchWorkspaceTab('calendar');
+      });
+
+      // Live meeting check loop (every 30s)
+      setInterval(() => {
+        const now = new Date();
+        state.workspaces.forEach(ws => {
+          (ws.meetings || []).forEach(m => {
+            if (m.notified) return;
+            const mtgTime = new Date(`${m.date}T${m.time}`);
+            const diffMin = (mtgTime - now) / 60000;
+            if (diffMin <= m.remindMin && diffMin >= -5) {
+              m.notified = true;
+              triggerMeetingNotification(m.title, `${m.date} ${m.time}`);
+              saveState();
+            }
+          });
+        });
+      }, 30000);
+
+      // Modals Open/Close
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById(btn.dataset.closeModal).classList.add('hidden');
+        });
+      });
+
+      const openAureus = () => document.getElementById('modal-aureus').classList.remove('hidden');
+      document.getElementById('btn-open-aureus').addEventListener('click', openAureus);
+      document.getElementById('btn-home-aureus').addEventListener('click', openAureus);
+
+      const openImport = () => document.getElementById('modal-import').classList.remove('hidden');
+      document.getElementById('btn-open-import').addEventListener('click', openImport);
+      document.getElementById('btn-home-import').addEventListener('click', openImport);
+
+      document.getElementById('btn-open-firebase').addEventListener('click', () => {
+        document.getElementById('modal-firebase').classList.remove('hidden');
+      });
+
+      // Aureus Link & Import
+      document.getElementById('btn-toggle-aureus-link').addEventListener('click', () => {
+        state.aureusConnected = !state.aureusConnected;
+        saveState();
+        document.getElementById('aureus-conn-status').textContent = state.aureusConnected ? 'Connected to aureus-teal.vercel.app' : 'Ready to link';
+        showToast(state.aureusConnected ? 'Connected to aureus-teal.vercel.app' : 'Disconnected Aureus link.', 'success');
+      });
+
+      document.getElementById('btn-load-sample-aureus').addEventListener('click', () => {
+        document.getElementById('aureus-import-text').value = JSON.stringify({
+          source: 'aureus-teal.vercel.app',
+          revenue: 680000,
+          expenses: 410000,
+          cash: 2450000,
+          note: 'Aureus Q4 Treasury & Equity Export'
+        }, null, 2);
+      });
+
+      document.getElementById('btn-import-aureus-confirm').addEventListener('click', () => {
+        const raw = document.getElementById('aureus-import-text').value.trim();
+        if (!raw) return;
+        const ws = getActiveWorkspace() || state.workspaces[0];
+        ws.notes.unshift({
+          id: 'n-aur-' + Date.now(),
+          title: 'Imported from aureus-teal.vercel.app',
+          tag: 'Aureus',
+          body: raw,
+          updatedAt: 'Just now'
+        });
+        state.aureusConnected = true;
+        saveState();
+        document.getElementById('modal-aureus').classList.add('hidden');
+        openWorkspace(ws.id);
+        switchWorkspaceTab('notes');
+        showToast('Imported Aureus data into workspace notes.', 'success');
+      });
+
+      // Import from ChatGPT / AI
+      document.getElementById('btn-confirm-ai-import').addEventListener('click', () => {
+        const src = document.getElementById('import-source-select').value;
+        const raw = document.getElementById('import-ai-text').value.trim();
+        if (!raw) {
+          showToast('Paste AI or Aureus text first.', 'warn');
+          return;
+        }
+        const ws = getActiveWorkspace() || state.workspaces[0];
+        ws.notes.unshift({
+          id: 'n-ai-' + Date.now(),
+          title: `Imported from ${src}`,
+          tag: 'AI Import',
+          body: raw,
+          updatedAt: 'Just now'
+        });
+        saveState();
+        document.getElementById('modal-import').classList.add('hidden');
+        document.getElementById('import-ai-text').value = '';
+        openWorkspace(ws.id);
+        switchWorkspaceTab('notes');
+        showToast(`Imported data from ${src} into "${ws.name}".`, 'success');
+      });
+
+      // Google Auth & Firebase Config
+      document.getElementById('btn-auth-action').addEventListener('click', async () => {
+        if (state.user) {
+          if (fbAuth) { try { await fbAuth.signOut(); } catch (e) {} }
+          state.user = null;
+          saveState();
+          updateAuthUI();
+          showToast('Signed out.');
+          return;
+        }
+        if (fbAuth) {
+          try {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            await fbAuth.signInWithPopup(provider);
+            showToast('Signed in with Google!', 'success');
+          } catch (e) {
+            showToast('Google popup blocked or Firebase domain unauthorized. Use Demo Account or check Firebase Auth domains.', 'warn');
+            document.getElementById('modal-firebase').classList.remove('hidden');
+          }
+        } else {
+          document.getElementById('modal-firebase').classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('btn-demo-google-login').addEventListener('click', () => {
+        state.user = { uid: 'demo-google-user', name: 'Alex (Google)', email: 'alex@nidi.finance', isDemo: true };
+        saveState();
+        updateAuthUI();
+        document.getElementById('modal-firebase').classList.add('hidden');
+        showToast('Signed in with Demo Google Account.', 'success');
+      });
+
+      document.getElementById('btn-save-firebase-config').addEventListener('click', () => {
+        const raw = document.getElementById('firebase-config-input').value.trim();
+        try {
+          const cfg = JSON.parse(raw);
+          if (!cfg.apiKey || !cfg.projectId) throw new Error('Missing apiKey or projectId');
+          localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(cfg));
+          initFirebaseFromStorage();
+          document.getElementById('modal-firebase').classList.add('hidden');
+          showToast('Firebase configured! You can now use Google Sign In.', 'success');
+        } catch (e) {
+          showToast('Invalid Firebase JSON config.', 'warn');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
