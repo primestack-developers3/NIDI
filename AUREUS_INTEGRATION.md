@@ -1,34 +1,46 @@
-# Aureus and NIDI: current connection status
+# Aureus and NIDI simulator integration
 
-NIDI does not currently have a verified Aureus OAuth flow or authenticated Aureus API. The earlier browser-side proposal relied on unverified Cloud Function routes; the repository contains no Aureus backend, and the previous integration notes recorded a platform 404. NIDI no longer displays a connected state or tries those routes. Aureus sign-in inside the Aureus app is separate from signing in to NIDI.
+NIDI's Aureus panel uses a Firebase Cloud Function in the Aureus project to read the signed-in Aureus user's persisted simulator portfolio. The API verifies both Firebase ID tokens and requires the same verified Google provider identity in each project. Only simulated cash and open positions are exposed; this is not brokerage access or real holdings.
 
-## Live deployment check — 2026-12-13
+## Rollout status — 2026-12-13
 
-- `https://nidi-drab.vercel.app/` and `https://aureus-teal.vercel.app/` both loaded. The live NIDI Aureus panel says the integration is manual-import-only; it does not claim that holdings are connected.
-- An unauthenticated `GET` to the previously documented simulator-portfolio route and an unauthenticated `OPTIONS` preflight to the previously documented NIDI-link route both returned HTTP 404. No Aureus data was requested with credentials, imported, or saved.
-- Aureus's sign-in page displayed “Firebase connected,” but no sign-in was attempted. NIDI's sign-in button rendered, but no sign-in was attempted there either. The NIDI Firebase web config identifies the `nidi-financial-calculator` project; browser Firebase config is public client configuration, not proof of valid sign-in or private data access. This check does not verify authorized domains, Firestore security rules, or authenticated access.
+- Both deployed home pages load, but the live NIDI site has not received the current integration changes. The previously documented Cloud Function route returned HTTP 404.
+- The Aureus Cloud Function backend and NIDI client flow now exist in the local repositories, but production deployment is still required. The Firebase CLI is not authenticated in this environment, so no Firebase project settings or live services have been changed.
+- Aureus's sign-in page reports Firebase connected, but authentication, Authorized Domains, and Firestore rules have not been verified by signing in. The NIDI Firebase web config is public browser configuration, not a private credential or proof of account access.
 
 ## Manual fallback
 
-In NIDI, open **Aureus options → Import JSON manually**, choose the active workspace, and paste the exported JSON. NIDI saves the original text as an unverified workspace note. It does not parse the JSON, verify its origin, identify holdings, or apply values to calculators. This is a note-taking fallback, not an authenticated data import.
+In NIDI, open **Aureus options → Manual JSON note** to save pasted text as an unverified workspace note. It is not parsed, verified, treated as holdings, or applied to calculations.
 
 ## NIDI account and saved data
 
 - NIDI's Google sign-in uses Firebase Authentication in the NIDI project configured in `index.html` (`nidi-financial-calculator`). The browser stores workspace state under a UID-specific local key (or a separate guest key).
 - When signed in, NIDI reads/writes `nidi_users/{uid}` using the current Firebase Auth UID and checks that it matches the UI account. Firestore errors are reported in the UI; a local-only save is not presented as a successful cloud save.
 - The repository does not include Firestore security rules or a deployed Firebase project to validate. In Firebase Console → Firestore Database → Rules, keep access private and ensure a user can read/write only their own `nidi_users/{uid}` document (for example, require `request.auth != null && request.auth.uid == uid`). Never use public access rules.
-- The built-in workspaces, example saved calculations/trades, calculator defaults, and derived results are demo/simulated content. There is no live market-price feed, brokerage holdings import, or leaderboard persistence in this repository. Signed-in workspace notes, meetings, and saved calculator summaries are stored under that NIDI UID when Firestore writes succeed.
+- Aureus tokens and fetched portfolio snapshots are kept in memory only. Snapshot data is fetched while the Aureus panel is open and refreshes every 30 seconds; closing the panel or signing out clears it.
+- Applying values requires explicit confirmation. Only selected calculator input values are saved in a dedicated USD Trader workspace named **Aureus Portfolio**; calculator inputs are isolated per workspace. The raw Aureus portfolio is never written to NIDI Firestore or local storage.
+- The built-in workspace data and derived results are simulated content. There is no live brokerage feed or real holdings import.
 
 ## Firebase Console setup
 
-No Firebase sign-in failure was supplied or reproduced, so do not change Firebase settings speculatively. For NIDI Google sign-in, select the NIDI Firebase project and verify:
+Before production use, verify these settings in the Firebase consoles:
 
-1. Authentication → Sign-in method: Google is enabled and its support email is configured.
-2. Authentication → Settings → Authorized domains: the exact hostname serving NIDI is listed (host only, no scheme or path). Add a local hostname only if you use it.
-3. Firestore Database → Rules: signed-in users are restricted to their own UID document as above.
+1. In both Firebase projects, Authentication → Sign-in method has Google enabled.
+2. In both projects, Authentication → Settings → Authorized domains includes the deployed hostname that initiates Google sign-in. Aureus must include `nidi-drab.vercel.app`; add `127.0.0.1` only for local testing.
+3. NIDI Firestore rules restrict access to each user's own `nidi_users/{uid}` document. Never use public rules.
+4. Aureus Firestore rules keep the simulator portfolio private to the Aureus UID. The Cloud Function uses Admin SDK and reads only `users/{verifiedAureusUid}/portfolios/current`.
 
-These are checks, not a diagnosis. If NIDI sign-in fails, provide its exact on-screen Firebase error code and the deployed NIDI URL. Do not send passwords, tokens, or secrets. Do not change Aureus Firebase settings to troubleshoot NIDI sign-in.
+NIDI's Firebase web configuration is public client configuration. Do not put service-account keys, passwords, or ID tokens in either repository or send them in bug reports.
 
-## Smallest safe path to real integration
+## Deployment
 
-The Aureus owner would need to provide and deploy a documented authentication/consent flow and a secure server-side API that verifies the authenticated NIDI identity, authorizes access to only the matching Aureus user's simulator data, and returns explicitly simulation-labeled data. NIDI cannot safely infer endpoints, scopes, fields, or real holdings from the current repository. Until that exists and is end-to-end verified, use manual JSON note import.
+From the Aureus repository, run the focused tests and deploy the API after authenticating as a Firebase project deployer:
+
+```powershell
+cd functions
+npm.cmd test
+cd ..
+firebase.cmd deploy --only functions:api --project aerues-d317c
+```
+
+In the Aureus Firebase Console, add `nidi-drab.vercel.app` to Authentication → Settings → Authorized domains. Deploy the NIDI repository to Vercel after the Aureus API and Firebase domains are configured. Verify unauthenticated preflight returns `204`, then test link, refresh, calculation, and unlink using authorized test accounts. Do not claim a live connection until those authenticated checks pass.

@@ -17,7 +17,7 @@ test('local workspace storage is separated by signed-in UID', () => {
   assert.match(html, /function getLocalStorageKey\(uid\)[\s\S]*?STORAGE_KEY}_\$\{uid \|\| 'guest'\}/);
   assert.match(html, /localStorage\.setItem\(getLocalStorageKey\(state\.user && state\.user\.uid\)/);
   assert.match(html, /loadState\(user\.uid\);[\s\S]*?await loadFromFirestore\(user\.uid\)/);
-  assert.match(html, /else if \(nidiUserChanged\) \{\s*loadState\(\);/);
+  assert.match(html, /else if \(nidiUserChanged\) \{\s*nidiWorkspaceLoading = false;\s*loadState\(\);/);
 });
 
 test('Firestore reads and writes require the active NIDI UID to match', () => {
@@ -34,10 +34,50 @@ test('Firestore reads and writes require the active NIDI UID to match', () => {
   assert.match(load, /Could not load cloud workspaces/);
 });
 
-test('Aureus UI does not claim a connection and retains manual JSON-note import', () => {
-  assert.doesNotMatch(html, /id="btn-aureus-(connect|fetch|disconnect)"/);
-  assert.doesNotMatch(html, /nidi-connection|simulator-portfolio|X-NIDI-ID-Token/);
-  assert.match(html, /no verified authenticated Aureus connection or API/i);
+test('Aureus connection requires the same Google account and isolates applied inputs', () => {
+  assert.match(html, /id="btn-aureus-connect"/);
+  assert.match(html, /id="btn-aureus-fetch"/);
+  assert.match(html, /id="btn-aureus-disconnect"/);
+  assert.match(html, /same Google account/i);
+  assert.match(html, /dedicated Aureus Portfolio Trader workspace/i);
+  assert.match(html, /Raw portfolio snapshots are not saved to NIDI/i);
+  assert.match(html, /X-NIDI-ID-Token/);
+  assert.match(html, /NidiAureusIntegration\.validateSimulatorSnapshot/);
+  assert.doesNotMatch(html, /Authenticated Aureus connection is not implemented|Authenticated Aureus data fetch is not implemented|Automatic Aureus calculator prefill is not available/);
+  assert.doesNotMatch(html, /upsertAureusWorkspaceSnapshot|body: JSON\.stringify\(\{\s*source: 'aureus'/);
+  assert.match(html, /btn-aureus-manual-import/);
+  assert.match(html, /tag: src === 'Aureus simulator JSON' \? 'Unverified JSON'/);
+});
+
+test('calculator input state is stored per workspace', () => {
+  const render = functionBody('function renderActiveCalculator', 'function renderCalcResults');
+  assert.match(render, /getWorkspaceCalculatorValues\(ws, calc\)/);
+  assert.match(render, /ws\.calcInputs\[calc\.id\] = vals/);
+  assert.doesNotMatch(render, /f\.val = vals\[f\.key\]/);
+  const save = functionBody("document.getElementById('btn-save-calc').addEventListener", "document.getElementById('btn-audit-calc').addEventListener");
+  assert.match(save, /getWorkspaceCalculatorValues\(ws, calc\)/);
+});
+
+test('Aureus snapshots remain in memory until a user explicitly applies inputs', () => {
+  const fetch = functionBody('async function fetchAureusSimulatorInputs', 'async function applyAureusSimulatorValue');
+  assert.match(fetch, /aureusConnection\.snapshot = NidiAureusIntegration\.validateSimulatorSnapshot/);
+  assert.doesNotMatch(fetch, /saveState\(\)|syncToFirestore|localStorage|notes/);
+  const apply = functionBody('async function applyAureusSimulatorValue', 'function abandonAureusImportFlow');
+  assert.match(apply, /workspace\.calcInputs\[calculatorId\]/);
+  assert.match(apply, /aureusManaged === true/);
+  assert.match(apply, /Only these calculator inputs will be saved in this workspace/);
+});
+
+test('NIDI polls the authenticated Aureus API only while its data panel is visible', () => {
+  const refresh = functionBody('function startAureusRefresh', 'function clearAureusSimulatorData');
+  assert.match(refresh, /30000/);
+  assert.match(refresh, /!modal\.classList\.contains\('hidden'\)/);
+  assert.match(refresh, /document\.visibilityState === 'visible'/);
+  assert.match(html, /cache: 'no-store'/);
+  assert.match(html, /setPersistence\(firebase\.auth\.Auth\.Persistence\.NONE\)/);
+});
+
+test('manual Aureus JSON import remains explicitly unverified', () => {
   assert.match(html, /value="Aureus simulator JSON"/);
   assert.match(html, /btn-aureus-manual-import/);
   assert.match(html, /body: raw/);
@@ -45,8 +85,8 @@ test('Aureus UI does not claim a connection and retains manual JSON-note import'
 });
 
 test('NIDI Google sign-in failures report a Firebase error code without secrets', () => {
-  assert.equal((html.match(/\.signInWithPopup\(provider\)/g) || []).length, 1);
+  assert.equal((html.match(/\.signInWithPopup\(provider\)/g) || []).length, 2);
   assert.match(html, /NIDI Google sign-in failed:', code/);
   assert.match(html, /NIDI sign-in failed \(\$\{code\}\)/);
-  assert.doesNotMatch(html, /AUREUS_FIREBASE_CONFIG|nidi-connection|X-NIDI-ID-Token/);
+  assert.doesNotMatch(html, /console\.(?:log|error|warn)\([^)]*(?:idToken|aureusToken|nidiToken)/i);
 });
