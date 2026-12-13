@@ -10,6 +10,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="./aureus-integration.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
 
@@ -336,6 +337,9 @@
             <div id="calc-inputs-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
               <!-- Populated by JS -->
             </div>
+            <p id="aureus-sim-calculation-label" class="hidden mt-3 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700">
+              This Trader calculation uses Aureus simulator data, not real brokerage or company financial data.
+            </p>
 
             <!-- Dynamic Results -->
             <div id="calc-results-container" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
@@ -565,6 +569,40 @@
       <p class="text-xs leading-relaxed" style="color: var(--text-muted);">
         Open Aureus in a new tab, or paste an export below to add it to your workspace.
       </p>
+      <div class="p-3.5 rounded-xl border space-y-3" style="border-color: var(--border-color); background-color: var(--bg-app);">
+        <p class="text-xs leading-relaxed" style="color: var(--text-muted);">
+          Aureus provides simulated values for Trader calculators only. Connect and fetch are separate actions; imported values stay in memory and are never treated as real holdings or company finances.
+        </p>
+        <p class="text-[11px] leading-relaxed text-amber-700">
+          Aureus’s simulator Function and Firebase Authorized Domains must be configured before end-to-end fetching can succeed.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-aureus-connect" class="btn-primary px-3 py-2 rounded-lg text-xs">Connect to Aureus</button>
+          <button id="btn-aureus-fetch" class="hidden px-3 py-2 rounded-lg text-xs font-semibold border" style="border-color: var(--border-color);" disabled>Fetch simulator inputs</button>
+          <button id="btn-aureus-disconnect" class="hidden px-3 py-2 rounded-lg text-xs font-semibold border" style="border-color: var(--border-color);">Disconnect</button>
+        </div>
+        <p id="aureus-connection-status" role="status" aria-live="polite" class="text-xs" style="color: var(--text-muted);">Not connected to Aureus.</p>
+        <div id="aureus-prefill-controls" class="hidden space-y-3 border-t pt-3" style="border-color: var(--border-color);">
+          <p id="aureus-snapshot-summary" class="text-xs font-semibold text-amber-700"></p>
+          <div>
+            <label for="aureus-value-kind" class="text-xs font-semibold block mb-1">Simulator value</label>
+            <select id="aureus-value-kind" class="input-field text-xs">
+              <option value="capital">Simulated cash balance</option>
+              <option value="position">Open position</option>
+            </select>
+          </div>
+          <div id="aureus-position-select-wrap" class="hidden">
+            <label for="aureus-position-select" class="text-xs font-semibold block mb-1">Open position</label>
+            <select id="aureus-position-select" class="input-field text-xs"></select>
+          </div>
+          <div>
+            <label for="aureus-calc-select" class="text-xs font-semibold block mb-1">Trader calculator</label>
+            <select id="aureus-calc-select" class="input-field text-xs"></select>
+          </div>
+          <p id="aureus-prefill-preview" class="text-xs" style="color: var(--text-muted);"></p>
+          <button id="btn-aureus-apply" class="btn-primary px-3 py-2 rounded-lg text-xs" disabled>Review and apply simulator value</button>
+        </div>
+      </div>
       <div class="p-3.5 rounded-xl border flex items-center justify-between gap-3" style="border-color: var(--border-color); background-color: var(--bg-app);">
         <div>
           <p class="text-xs font-bold">aureus-teal.vercel.app</p>
@@ -1065,6 +1103,16 @@
       appId: '1:847400214624:web:9d500ecc3e35c780746305',
       measurementId: 'G-577ZHRVCMX'
     };
+    const AUREUS_FIREBASE_CONFIG = {
+      apiKey: 'AIzaSyAzYPS8NmHXoJRCbHZcVVGuDuRVeSIXy5I',
+      authDomain: 'aerues-d317c.firebaseapp.com',
+      projectId: 'aerues-d317c',
+      appId: '1:211579394758:web:c5b170f9d1e726981b15c7',
+      messagingSenderId: '211579394758',
+      storageBucket: 'aerues-d317c.firebasestorage.app',
+      measurementId: 'G-PP0H9Q698K'
+    };
+    const AUREUS_SIMULATOR_ENDPOINT = 'https://us-central1-aerues-d317c.cloudfunctions.net/api/v1/me/simulator-portfolio';
 
     let state = {
       user: null,
@@ -1119,6 +1167,20 @@
     let chartInstance = null;
     let fbDb = null;
     let fbAuth = null;
+    const aureusConnection = {
+      app: null,
+      auth: null,
+      user: null,
+      snapshot: null,
+      applied: null,
+      ready: false,
+      connecting: false,
+      fetching: false,
+      fetchController: null,
+      requestId: 0,
+      status: 'Not connected to Aureus.',
+      statusIsError: false
+    };
 
     // ==================== PERSISTENCE & FIREBASE ====================
     function loadState() {
@@ -1159,6 +1221,324 @@
       } catch (e) {
         console.error('Firebase initialization failed:', e);
       }
+    }
+
+    async function initAureusAuth() {
+      try {
+        let app = firebase.apps.find((item) => item.name === 'aureus');
+        if (app && app.options.projectId !== AUREUS_FIREBASE_CONFIG.projectId) {
+          throw new Error('A named Aureus Firebase app already exists with a different project.');
+        }
+        if (!app) {
+          app = firebase.initializeApp(AUREUS_FIREBASE_CONFIG, 'aureus');
+        }
+        aureusConnection.app = app;
+        aureusConnection.auth = app.auth();
+        await aureusConnection.auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+        aureusConnection.ready = true;
+        aureusConnection.auth.onAuthStateChanged((user) => {
+          if (user) {
+            aureusConnection.user = user;
+            aureusConnection.status = 'Signed in to Aureus. Fetch simulator inputs separately when the Aureus endpoint is deployed.';
+            aureusConnection.statusIsError = false;
+          } else {
+            clearAureusSimulatorData();
+            aureusConnection.status = 'Not connected to Aureus.';
+            aureusConnection.statusIsError = false;
+          }
+          updateAureusConnectionUI();
+        });
+      } catch (e) {
+        aureusConnection.status = 'Aureus sign-in could not initialize. Check its Firebase Web App configuration and Google sign-in setup.';
+        aureusConnection.statusIsError = true;
+        console.error('Aureus Auth initialization failed:', e);
+      }
+      updateAureusConnectionUI();
+    }
+
+    function setAureusStatus(message, isError) {
+      aureusConnection.status = message;
+      aureusConnection.statusIsError = !!isError;
+      updateAureusConnectionUI();
+    }
+
+    function clearAureusSnapshotControls() {
+      const valueKind = document.getElementById('aureus-value-kind');
+      if (!valueKind) return;
+      valueKind.value = 'capital';
+      document.getElementById('aureus-position-select').replaceChildren();
+      document.getElementById('aureus-calc-select').replaceChildren();
+      document.getElementById('aureus-snapshot-summary').textContent = '';
+      document.getElementById('aureus-prefill-preview').textContent = '';
+      document.getElementById('aureus-position-select-wrap').classList.add('hidden');
+      document.getElementById('btn-aureus-apply').disabled = true;
+    }
+
+    function clearAureusSimulatorData() {
+      aureusConnection.requestId++;
+      if (aureusConnection.fetchController) {
+        aureusConnection.fetchController.abort();
+        aureusConnection.fetchController = null;
+      }
+      aureusConnection.fetching = false;
+      const applied = aureusConnection.applied;
+      NidiAureusIntegration.restoreAppliedValues(CALCULATORS, applied);
+      NidiAureusIntegration.clearConnectionData(aureusConnection);
+      clearAureusSnapshotControls();
+      const activeApplied = applied && applied[state.activeCalcId];
+      if (state.activeWorkspaceId &&
+          !document.getElementById('view-workspace').classList.contains('hidden') &&
+          activeApplied) {
+        renderActiveCalculator();
+      }
+    }
+
+    function updateAureusConnectionUI() {
+      const connectButton = document.getElementById('btn-aureus-connect');
+      const fetchButton = document.getElementById('btn-aureus-fetch');
+      const disconnectButton = document.getElementById('btn-aureus-disconnect');
+      const status = document.getElementById('aureus-connection-status');
+      if (!connectButton || !fetchButton || !disconnectButton || !status) return;
+
+      const connected = !!aureusConnection.user;
+      connectButton.classList.toggle('hidden', connected);
+      connectButton.disabled = aureusConnection.connecting || !aureusConnection.ready;
+      fetchButton.classList.toggle('hidden', !connected);
+      fetchButton.disabled = aureusConnection.fetching;
+      fetchButton.textContent = aureusConnection.fetching ? 'Fetching simulator inputs…' : 'Fetch simulator inputs';
+      disconnectButton.classList.toggle('hidden', !connected);
+      status.textContent = aureusConnection.status;
+      status.style.color = aureusConnection.statusIsError ? '#B45309' : 'var(--text-muted)';
+      document.getElementById('aureus-prefill-controls').classList.toggle('hidden', !aureusConnection.snapshot);
+    }
+
+    function renderAureusPrefillControls() {
+      const snapshot = aureusConnection.snapshot;
+      if (!snapshot) {
+        updateAureusConnectionUI();
+        return;
+      }
+
+      const valueKind = document.getElementById('aureus-value-kind');
+      const positionSelect = document.getElementById('aureus-position-select');
+      const positionOption = valueKind.querySelector('option[value="position"]');
+      const positions = snapshot.portfolio.openPositions;
+      positionOption.disabled = positions.length === 0;
+      positionSelect.replaceChildren();
+      positions.forEach((position, index) => {
+        const option = document.createElement('option');
+        option.value = String(index);
+        option.textContent = `${position.symbol} — ${position.name} (${position.qty} @ $${position.avgPrice})`;
+        positionSelect.appendChild(option);
+      });
+      if (!positions.length && valueKind.value === 'position') valueKind.value = 'capital';
+
+      document.getElementById('aureus-snapshot-summary').textContent =
+        `Simulator inputs fetched: $${snapshot.portfolio.cashBalance.toLocaleString('en-US')} cash and ${positions.length} open position(s). These are simulated values.`;
+      renderAureusPrefillOptions();
+      updateAureusConnectionUI();
+    }
+
+    function renderAureusPrefillOptions() {
+      const snapshot = aureusConnection.snapshot;
+      const sourceType = document.getElementById('aureus-value-kind').value;
+      const positionWrap = document.getElementById('aureus-position-select-wrap');
+      const positionSelect = document.getElementById('aureus-position-select');
+      const calcSelect = document.getElementById('aureus-calc-select');
+      const preview = document.getElementById('aureus-prefill-preview');
+      const applyButton = document.getElementById('btn-aureus-apply');
+      positionWrap.classList.toggle('hidden', sourceType !== 'position');
+
+      const targets = NidiAureusIntegration.getPrefillTargets(CALCULATORS, sourceType);
+      calcSelect.replaceChildren();
+      targets.forEach((target) => {
+        const option = document.createElement('option');
+        option.value = target.id;
+        option.textContent = target.name;
+        calcSelect.appendChild(option);
+      });
+
+      const selectedPosition = parseInt(positionSelect.value, 10);
+      const values = snapshot && targets.length
+        ? NidiAureusIntegration.buildPrefillValues(
+          CALCULATORS,
+          snapshot,
+          sourceType,
+          calcSelect.value,
+          selectedPosition
+        )
+        : null;
+      const calc = CALCULATORS.find((item) => item.id === calcSelect.value);
+      if (!values || !calc) {
+        preview.textContent = 'No compatible Trader calculator input is available for this value.';
+        applyButton.disabled = true;
+        return;
+      }
+
+      const descriptions = calc.fields
+        .filter((field) => Object.prototype.hasOwnProperty.call(values, field.key))
+        .map((field) => `${field.label}: ${field.key === 'qty' ? values[field.key] : '$' + values[field.key].toLocaleString('en-US')}`);
+      preview.textContent = `Applying will replace ${descriptions.join(' and ')} with simulated Aureus values.`;
+      applyButton.disabled = false;
+    }
+
+    async function connectAureus() {
+      if (!aureusConnection.ready || !aureusConnection.auth) {
+        setAureusStatus('Aureus sign-in is unavailable. Check its Firebase Auth setup.', true);
+        return;
+      }
+
+      aureusConnection.connecting = true;
+      updateAureusConnectionUI();
+      try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        await aureusConnection.auth.signInWithPopup(provider);
+        setAureusStatus('Aureus sign-in complete. Fetch simulator inputs separately; data is not synced automatically.', false);
+      } catch (e) {
+        const messages = {
+          'auth/unauthorized-domain': 'This site is not authorized for Aureus sign-in. Add nidi-drab.vercel.app and 127.0.0.1 to Aureus Authorized domains.',
+          'auth/popup-closed-by-user': 'Aureus sign-in was cancelled.',
+          'auth/popup-blocked': 'The browser blocked the Aureus sign-in popup. Allow popups and try again.',
+          'auth/operation-not-allowed': 'Google sign-in is not enabled for Aureus Auth.',
+          'auth/network-request-failed': 'Aureus sign-in could not reach Firebase Auth. Check your network and try again.'
+        };
+        const message = messages[e && e.code] || 'Aureus sign-in failed. Check the Firebase Auth setup and try again.';
+        setAureusStatus(message, true);
+      } finally {
+        aureusConnection.connecting = false;
+        updateAureusConnectionUI();
+      }
+    }
+
+    async function fetchAureusSimulatorInputs() {
+      const user = aureusConnection.user;
+      if (!user) {
+        setAureusStatus('Connect to Aureus before fetching simulator inputs.', true);
+        return;
+      }
+
+      const requestId = ++aureusConnection.requestId;
+      const controller = new AbortController();
+      aureusConnection.fetchController = controller;
+      aureusConnection.fetching = true;
+      aureusConnection.snapshot = null;
+      clearAureusSnapshotControls();
+      updateAureusConnectionUI();
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch(AUREUS_SIMULATOR_ENDPOINT, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json'
+          },
+          cache: 'no-store',
+          credentials: 'omit',
+          signal: controller.signal
+        });
+        if (!NidiAureusIntegration.isCurrentRequest(aureusConnection, requestId)) return;
+        if (!response.ok) {
+          const error = new Error(NidiAureusIntegration.getHttpErrorMessage(response.status));
+          error.status = response.status;
+          throw error;
+        }
+
+        let payload;
+        try {
+          payload = await response.json();
+        } catch (e) {
+          throw new Error('Aureus returned an invalid response. Simulator inputs were not imported.');
+        }
+        if (!NidiAureusIntegration.isCurrentRequest(aureusConnection, requestId)) return;
+        aureusConnection.snapshot = NidiAureusIntegration.validateSimulatorSnapshot(payload);
+        setAureusStatus('Simulator inputs fetched. Choose a value and Trader calculator below to apply it.', false);
+        renderAureusPrefillControls();
+      } catch (e) {
+        if (!NidiAureusIntegration.isCurrentRequest(aureusConnection, requestId)) return;
+        const message = e && typeof e.status === 'number'
+          ? NidiAureusIntegration.getHttpErrorMessage(e.status)
+          : e && e.code && e.code.indexOf('auth/') === 0
+            ? 'Could not refresh the Aureus sign-in token. Reconnect and try again.'
+            : e && e.message && /unsupported simulator response|invalid open position|invalid response/i.test(e.message)
+              ? e.message
+              : NidiAureusIntegration.getNetworkErrorMessage();
+        setAureusStatus(message, true);
+      } finally {
+        if (aureusConnection.requestId === requestId) {
+          aureusConnection.fetching = false;
+          aureusConnection.fetchController = null;
+          updateAureusConnectionUI();
+        }
+      }
+    }
+
+    function applyAureusSimulatorValue() {
+      const snapshot = aureusConnection.snapshot;
+      const sourceType = document.getElementById('aureus-value-kind').value;
+      const calculatorId = document.getElementById('aureus-calc-select').value;
+      const positionIndex = parseInt(document.getElementById('aureus-position-select').value, 10);
+      const calculator = CALCULATORS.find((item) => item.id === calculatorId);
+      const values = snapshot && calculator
+        ? NidiAureusIntegration.buildPrefillValues(CALCULATORS, snapshot, sourceType, calculatorId, positionIndex)
+        : null;
+      if (!values || !calculator) {
+        setAureusStatus('Choose a supported simulator value and Trader calculator first.', true);
+        return;
+      }
+
+      const activeWorkspace = getActiveWorkspace();
+      const traderWorkspace = activeWorkspace && activeWorkspace.mode === 'trader' && activeWorkspace.currency === '$'
+        ? activeWorkspace
+        : state.workspaces.find((workspace) => workspace.mode === 'trader' && workspace.currency === '$');
+      if (!traderWorkspace) {
+        setAureusStatus('Aureus values are in USD. Choose or create a Trader workspace using $ currency before applying them.', true);
+        return;
+      }
+
+      const valueSummary = calculator.fields
+        .filter((field) => Object.prototype.hasOwnProperty.call(values, field.key))
+        .map((field) => `${field.label}: ${field.key === 'qty' ? values[field.key] : '$' + values[field.key].toLocaleString('en-US')}`)
+        .join('\n');
+      const confirmed = window.confirm(
+        `Apply simulated Aureus data to ${calculator.name} in "${traderWorkspace.name}"?\n\n${valueSummary}\n\nThis will replace the listed calculator inputs.`
+      );
+      const previousValues = calculator.fields.reduce((previous, field) => {
+        if (Object.prototype.hasOwnProperty.call(values, field.key)) {
+          const previousApplication = aureusConnection.applied && aureusConnection.applied[calculatorId];
+          previous[field.key] = previousApplication &&
+            previousApplication.values[field.key] === field.val &&
+            Object.prototype.hasOwnProperty.call(previousApplication.previousValues, field.key)
+            ? previousApplication.previousValues[field.key]
+            : field.val;
+        }
+        return previous;
+      }, {});
+      if (!NidiAureusIntegration.applyConfirmedPrefill(calculator, values, confirmed)) return;
+
+      aureusConnection.applied = aureusConnection.applied || {};
+      aureusConnection.applied[calculatorId] = { values: { ...values }, previousValues };
+      state.activeTab = 'calculators';
+      state.activeCalcId = calculatorId;
+      openWorkspace(traderWorkspace.id, calculatorId);
+      document.getElementById('modal-aureus').classList.add('hidden');
+      showToast(`Applied simulated Aureus inputs to ${calculator.name}.`, 'success');
+    }
+
+    async function disconnectAureus() {
+      const auth = aureusConnection.auth;
+      clearAureusSimulatorData();
+      aureusConnection.status = 'Not connected to Aureus.';
+      aureusConnection.statusIsError = false;
+      if (auth) {
+        try {
+          await auth.signOut();
+        } catch (e) {
+          aureusConnection.user = auth.currentUser || null;
+          aureusConnection.status = 'Imported values were cleared, but Aureus sign-out failed. Try disconnecting again.';
+          aureusConnection.statusIsError = true;
+        }
+      }
+      updateAureusConnectionUI();
     }
 
     async function syncToFirestore() {
@@ -1424,6 +1804,7 @@
       document.getElementById('active-calc-desc').textContent = calc.desc;
 
       const inputsEl = document.getElementById('calc-inputs-container');
+      const simulationLabel = document.getElementById('aureus-sim-calculation-label');
       inputsEl.innerHTML = calc.fields.map(f => `
         <div>
           <label class="text-xs font-semibold block mb-1" style="color: var(--text-muted);">${f.label}</label>
@@ -1440,6 +1821,15 @@
           f.val = vals[f.key];
         });
         const out = calc.compute(vals, ws.currency);
+        const usesSimulatorValues = NidiAureusIntegration.hasAppliedSimulatorValues(
+          aureusConnection.applied,
+          calc.id,
+          vals
+        );
+        simulationLabel.classList.toggle('hidden', !usesSimulatorValues);
+        if (usesSimulatorValues) {
+          out.auditSummary += ' Includes Aureus simulator input; this is not real brokerage data.';
+        }
         renderCalcResults(out);
       };
 
@@ -1787,6 +2177,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       loadState();
       initFirebase();
+      initAureusAuth();
       updateAuthUI();
       renderHome();
 
@@ -1921,6 +2312,9 @@
         const vals = {};
         calc.fields.forEach(f => vals[f.key] = f.val);
         const out = calc.compute(vals, ws.currency);
+        if (NidiAureusIntegration.hasAppliedSimulatorValues(aureusConnection.applied, calc.id, vals)) {
+          out.auditSummary += ' Includes Aureus simulator input; this is not real brokerage data.';
+        }
         ws.savedCalcs.unshift({
           id: 'c-' + Date.now(),
           calcId: calc.id,
@@ -2059,6 +2453,13 @@
       const openAureus = () => document.getElementById('modal-aureus').classList.remove('hidden');
       document.getElementById('btn-open-aureus').addEventListener('click', openAureus);
       document.getElementById('btn-home-aureus').addEventListener('click', openAureus);
+      document.getElementById('btn-aureus-connect').addEventListener('click', connectAureus);
+      document.getElementById('btn-aureus-fetch').addEventListener('click', fetchAureusSimulatorInputs);
+      document.getElementById('btn-aureus-disconnect').addEventListener('click', disconnectAureus);
+      document.getElementById('aureus-value-kind').addEventListener('change', renderAureusPrefillOptions);
+      document.getElementById('aureus-position-select').addEventListener('change', renderAureusPrefillOptions);
+      document.getElementById('aureus-calc-select').addEventListener('change', renderAureusPrefillOptions);
+      document.getElementById('btn-aureus-apply').addEventListener('click', applyAureusSimulatorValue);
 
       const openImport = () => document.getElementById('modal-import').classList.remove('hidden');
       document.getElementById('btn-open-import').addEventListener('click', openImport);
