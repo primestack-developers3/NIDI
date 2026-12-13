@@ -2,6 +2,12 @@
 
 NIDI does not currently have a verified Aureus OAuth flow or authenticated Aureus API. The earlier browser-side proposal relied on unverified Cloud Function routes; the repository contains no Aureus backend, and the previous integration notes recorded a platform 404. NIDI no longer displays a connected state or tries those routes. Aureus sign-in inside the Aureus app is separate from signing in to NIDI.
 
+## Live deployment check — 2026-12-13
+
+- `https://nidi-drab.vercel.app/` and `https://aureus-teal.vercel.app/` both loaded. The live NIDI Aureus panel says the integration is manual-import-only; it does not claim that holdings are connected.
+- An unauthenticated `GET` to the previously documented simulator-portfolio route and an unauthenticated `OPTIONS` preflight to the previously documented NIDI-link route both returned HTTP 404. No Aureus data was requested with credentials, imported, or saved.
+- Aureus's sign-in page displayed “Firebase connected,” but no sign-in was attempted. NIDI's sign-in button rendered, but no sign-in was attempted there either. The NIDI Firebase web config identifies the `nidi-financial-calculator` project; browser Firebase config is public client configuration, not proof of valid sign-in or private data access. This check does not verify authorized domains, Firestore security rules, or authenticated access.
+
 ## Manual fallback
 
 In NIDI, open **Aureus options → Import JSON manually**, choose the active workspace, and paste the exported JSON. NIDI saves the original text as an unverified workspace note. It does not parse the JSON, verify its origin, identify holdings, or apply values to calculators. This is a note-taking fallback, not an authenticated data import.
